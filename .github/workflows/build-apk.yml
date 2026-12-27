@@ -28,6 +28,7 @@ jobs:
         run: |
           if [ ! -d "android" ]; then
             flutter create --org com.moneylog --project-name moneylog --platforms=android .
+            rm -f test/widget_test.dart
             sed -i 's/android:label="moneylog"/android:label="MoneyLog"/g' android/app/src/main/AndroidManifest.xml || true
           fi
 
