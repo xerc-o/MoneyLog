@@ -20,9 +20,7 @@ class WishlistScreen extends ConsumerWidget {
     final totalTarget = active.fold<int>(0, (s, w) => s + w.targetAmount);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Wishlist'),
-      ),
+      appBar: AppBar(title: const Text('Wishlist')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(context, ref),
         backgroundColor: MoneyLogColors.primary,
@@ -85,7 +83,10 @@ class WishlistScreen extends ConsumerWidget {
                     SizedBox(height: 10),
                     Text(
                       'Belum ada wishlist',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
                     ),
                     SizedBox(height: 4),
                     Text(
@@ -109,8 +110,10 @@ class WishlistScreen extends ConsumerWidget {
             for (final item in active) ...[
               _WishlistCard(
                 item: item,
-                onAddSaving: () => _adjustDialog(context, ref, item, isAdd: true),
-                onWithdraw: () => _adjustDialog(context, ref, item, isAdd: false),
+                onAddSaving: () =>
+                    _adjustDialog(context, ref, item, isAdd: true),
+                onWithdraw: () =>
+                    _adjustDialog(context, ref, item, isAdd: false),
                 onEdit: () => _openForm(context, ref, existing: item),
                 onToggleAchieved: () =>
                     ref.read(wishlistsProvider.notifier).toggleAchieved(item),
@@ -129,8 +132,10 @@ class WishlistScreen extends ConsumerWidget {
             for (final item in achieved) ...[
               _WishlistCard(
                 item: item,
-                onAddSaving: () => _adjustDialog(context, ref, item, isAdd: true),
-                onWithdraw: () => _adjustDialog(context, ref, item, isAdd: false),
+                onAddSaving: () =>
+                    _adjustDialog(context, ref, item, isAdd: true),
+                onWithdraw: () =>
+                    _adjustDialog(context, ref, item, isAdd: false),
                 onEdit: () => _openForm(context, ref, existing: item),
                 onToggleAchieved: () =>
                     ref.read(wishlistsProvider.notifier).toggleAchieved(item),
@@ -154,7 +159,9 @@ class WishlistScreen extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(isAdd ? 'Setor ke "${item.title}"' : 'Tarik dari "${item.title}"'),
+        title: Text(
+          isAdd ? 'Setor ke "${item.title}"' : 'Tarik dari "${item.title}"',
+        ),
         content: TextField(
           controller: ctrl,
           autofocus: true,
@@ -163,7 +170,9 @@ class WishlistScreen extends ConsumerWidget {
           decoration: InputDecoration(
             labelText: 'Nominal',
             prefixText: 'Rp ',
-            helperText: 'Saat ini terkumpul: ${Money.format(item.savedAmount)}',
+            helperText: isAdd
+                ? 'Diambil dari Dana Simpan (saldo ${Money.format(ref.read(balanceSummaryProvider).danaSimpan)}). Terkumpul: ${Money.format(item.savedAmount)}'
+                : 'Kembali ke Dana Simpan. Terkumpul: ${Money.format(item.savedAmount)}',
           ),
         ),
         actions: [
@@ -202,7 +211,9 @@ class WishlistScreen extends ConsumerWidget {
       builder: (context) => AlertDialog(
         title: const Text('Hapus wishlist?'),
         content: Text(
-          '"${item.title}" akan dihapus. Dana yang sebelumnya dialokasikan ke sini akan kembali masuk hitungan saldo aman.',
+          item.isAchieved
+              ? '"${item.title}" akan dihapus.'
+              : '"${item.title}" akan dihapus dan setoran ${Money.format(item.savedAmount)} kembali ke Dana Simpan.',
         ),
         actions: [
           TextButton(
@@ -244,7 +255,7 @@ class WishlistScreen extends ConsumerWidget {
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
     var priority = existing?.priority ?? WishlistPriority.medium;
     var iconKey = existing?.iconKey ?? 'star';
-    var colorHex = existing?.colorHex ?? '#280155';
+    const colorHex = '#280155';
     DateTime? targetDate = existing?.targetDate != null
         ? Money.parseIsoDate(existing!.targetDate!)
         : null;
@@ -300,14 +311,24 @@ class WishlistScreen extends ConsumerWidget {
                   decoration: const InputDecoration(
                     labelText: 'Sudah terkumpul (opsional)',
                     prefixText: 'Rp ',
+                    helperText: 'Diambil dari Dana Simpan.',
                   ),
                 ),
                 const SizedBox(height: 12),
                 SegmentedButton<WishlistPriority>(
                   segments: const [
-                    ButtonSegment(value: WishlistPriority.high, label: Text('Tinggi')),
-                    ButtonSegment(value: WishlistPriority.medium, label: Text('Sedang')),
-                    ButtonSegment(value: WishlistPriority.low, label: Text('Rendah')),
+                    ButtonSegment(
+                      value: WishlistPriority.high,
+                      label: Text('Tinggi'),
+                    ),
+                    ButtonSegment(
+                      value: WishlistPriority.medium,
+                      label: Text('Sedang'),
+                    ),
+                    ButtonSegment(
+                      value: WishlistPriority.low,
+                      label: Text('Rendah'),
+                    ),
                   ],
                   selected: {priority},
                   onSelectionChanged: (s) =>
@@ -319,7 +340,9 @@ class WishlistScreen extends ConsumerWidget {
                   onTap: () async {
                     final picked = await showDatePicker(
                       context: context,
-                      initialDate: targetDate ?? DateTime.now().add(const Duration(days: 90)),
+                      initialDate:
+                          targetDate ??
+                          DateTime.now().add(const Duration(days: 90)),
                       firstDate: DateTime.now(),
                       lastDate: DateTime.now().add(const Duration(days: 3650)),
                     );
@@ -348,7 +371,7 @@ class WishlistScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Ikon & warna',
+                  'Ikon',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
@@ -371,31 +394,10 @@ class WishlistScreen extends ConsumerWidget {
                         ),
                         child: Icon(
                           MoneyLogIcons.fromKey(k),
-                          color: selected ? Colors.white : MoneyLogColors.primary,
+                          color: selected
+                              ? Colors.white
+                              : MoneyLogColors.primary,
                           size: 20,
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  children: MoneyLogColors.paletteHex.take(7).map((hex) {
-                    final c = MoneyLogColors.fromHex(hex);
-                    final selected = colorHex == hex;
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => setModalState(() => colorHex = hex),
-                      child: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: c,
-                          shape: BoxShape.circle,
-                          border: selected
-                              ? Border.all(color: Colors.black, width: 2.2)
-                              : null,
                         ),
                       ),
                     );
@@ -418,15 +420,20 @@ class WishlistScreen extends ConsumerWidget {
                     if (title.isEmpty || target <= 0) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Isi nama dan target harga lebih dari 0.'),
+                          content: Text(
+                            'Isi nama dan target harga lebih dari 0.',
+                          ),
                         ),
                       );
                       return;
                     }
-                    final isoDate =
-                        targetDate != null ? Money.toIsoDate(targetDate!) : null;
+                    final isoDate = targetDate != null
+                        ? Money.toIsoDate(targetDate!)
+                        : null;
                     if (existing == null) {
-                      await ref.read(wishlistsProvider.notifier).addWishlist(
+                      await ref
+                          .read(wishlistsProvider.notifier)
+                          .addWishlist(
                             title: title,
                             targetAmount: target,
                             initialSaved: saved,
@@ -437,7 +444,9 @@ class WishlistScreen extends ConsumerWidget {
                             note: noteCtrl.text.trim(),
                           );
                     } else {
-                      await ref.read(wishlistsProvider.notifier).updateWishlist(
+                      await ref
+                          .read(wishlistsProvider.notifier)
+                          .updateWishlist(
                             existing.copyWith(
                               title: title,
                               targetAmount: target,
@@ -453,7 +462,9 @@ class WishlistScreen extends ConsumerWidget {
                     }
                     if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                   },
-                  child: Text(existing == null ? 'Simpan wishlist' : 'Simpan perubahan'),
+                  child: Text(
+                    existing == null ? 'Simpan wishlist' : 'Simpan perubahan',
+                  ),
                 ),
               ],
             ),
@@ -488,7 +499,7 @@ class _WishlistCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = MoneyLogColors.fromHex(item.colorHex);
+    const color = MoneyLogColors.primary;
     final pct = (item.progress * 100).round();
 
     return Card(
@@ -556,7 +567,9 @@ class _WishlistCard extends StatelessWidget {
                     PopupMenuItem(
                       value: 'toggle',
                       child: Text(
-                        item.isAchieved ? 'Jadikan aktif lagi' : 'Tandai terwujud',
+                        item.isAchieved
+                            ? 'Jadikan aktif lagi'
+                            : 'Tandai terwujud',
                       ),
                     ),
                     const PopupMenuItem(

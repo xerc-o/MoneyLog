@@ -6,7 +6,7 @@ import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../providers/app_providers.dart';
 import 'category_settings_screen.dart';
-import 'protected_funds_screen.dart';
+import 'advanced_settings_screen.dart';
 import 'quick_amounts_screen.dart';
 
 /// Laman Profil (menggantikan laman Keluarga pada aplikasi referensi).
@@ -16,15 +16,12 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider).valueOrNull;
-    final balance = ref.watch(balanceSummaryProvider);
     final transactions = ref.watch(transactionsProvider).valueOrNull ?? [];
     final categoryMap = ref.watch(categoryMapProvider);
-    final funds = ref.watch(protectedFundsProvider).valueOrNull ?? [];
-    final activeFundCount = funds.where((f) => f.isActive).length;
-    final quickCount = (ref.watch(quickAmountsProvider).valueOrNull ?? []).length;
+    final quickCount =
+        (ref.watch(quickAmountsProvider).valueOrNull ?? []).length;
 
-    final avatarColor =
-        MoneyLogColors.fromHex(profile?.avatarColor ?? '#280155');
+    const avatarColor = MoneyLogColors.primary;
     final initial = (profile?.name.isNotEmpty ?? false)
         ? profile!.name.trim()[0].toUpperCase()
         : 'S';
@@ -77,35 +74,13 @@ class ProfileScreen extends ConsumerWidget {
             child: Column(
               children: [
                 ListTile(
-                  leading: _IconBox(
-                    icon: Icons.shield_rounded,
+                  leading: const _IconBox(
+                    icon: Icons.account_balance_wallet_rounded,
                     color: MoneyLogColors.primary,
                   ),
-                  title: const Text('Pemetaan Dana Minimal'),
+                  title: const Text('Saldo awal Dana Simpan & Dompet Harian'),
                   subtitle: Text(
-                    activeFundCount == 0
-                        ? 'Atur tabungan wajib yang tidak boleh dibelanjakan'
-                        : '$activeFundCount pos aktif • Terkunci ${Money.format(balance.totalProtected)}',
-                    style: const TextStyle(fontSize: 12.5),
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const ProtectedFundsScreen(),
-                      ),
-                    );
-                  },
-                ),
-                const Divider(indent: 68),
-                ListTile(
-                  leading: _IconBox(
-                    icon: Icons.account_balance_wallet_rounded,
-                    color: MoneyLogColors.income,
-                  ),
-                  title: const Text('Saldo awal'),
-                  subtitle: Text(
-                    Money.format(profile?.openingBalance ?? 0),
+                    'Dana Simpan ${Money.format(profile?.openingDanaSimpan ?? 0)} • Dompet Harian ${Money.format(profile?.openingDompetHarian ?? 0)}',
                     style: const TextStyle(fontSize: 12.5),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -113,9 +88,9 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 const Divider(indent: 68),
                 ListTile(
-                  leading: _IconBox(
+                  leading: const _IconBox(
                     icon: Icons.category_rounded,
-                    color: const Color(0xFF6D4C9F),
+                    color: MoneyLogColors.primary,
                   ),
                   title: const Text('Kelola kategori'),
                   subtitle: const Text(
@@ -133,9 +108,9 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 const Divider(indent: 68),
                 ListTile(
-                  leading: _IconBox(
+                  leading: const _IconBox(
                     icon: Icons.bolt_rounded,
-                    color: const Color(0xFFEF6C00),
+                    color: MoneyLogColors.primary,
                   ),
                   title: const Text('Nominal cepat transaksi'),
                   subtitle: Text(
@@ -161,9 +136,9 @@ class ProfileScreen extends ConsumerWidget {
             child: Column(
               children: [
                 ListTile(
-                  leading: _IconBox(
+                  leading: const _IconBox(
                     icon: Icons.download_rounded,
-                    color: const Color(0xFF00838F),
+                    color: MoneyLogColors.primary,
                   ),
                   title: const Text('Ekspor transaksi (CSV)'),
                   subtitle: Text(
@@ -177,9 +152,9 @@ class ProfileScreen extends ConsumerWidget {
                           try {
                             final fileName =
                                 await exportAndShareTransactionsCsv(
-                              transactions: transactions,
-                              categoryMap: categoryMap,
-                            );
+                                  transactions: transactions,
+                                  categoryMap: categoryMap,
+                                );
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
@@ -196,19 +171,23 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 const Divider(indent: 68),
                 ListTile(
-                  leading: _IconBox(
-                    icon: Icons.delete_forever_rounded,
-                    color: MoneyLogColors.expense,
+                  leading: const _IconBox(
+                    icon: Icons.settings_rounded,
+                    color: MoneyLogColors.primary,
                   ),
-                  title: const Text(
-                    'Reset semua data lokal',
-                    style: TextStyle(color: MoneyLogColors.expense),
-                  ),
+                  title: const Text('Pengaturan lanjutan'),
                   subtitle: const Text(
-                    'Hapus seluruh transaksi, wishlist, dan pos tabungan',
+                    'Backup, pulihkan data antar perangkat, dan reset',
                     style: TextStyle(fontSize: 12.5),
                   ),
-                  onTap: () => _confirmReset(context, ref),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const AdvancedSettingsScreen(),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -216,11 +195,8 @@ class ProfileScreen extends ConsumerWidget {
           const SizedBox(height: 22),
           const Center(
             child: Text(
-              'MoneyLog v1.0.0 • Offline-first',
-              style: TextStyle(
-                fontSize: 12,
-                color: MoneyLogColors.textMuted,
-              ),
+              'MoneyLog v1.1.0 • Offline-first',
+              style: TextStyle(fontSize: 12, color: MoneyLogColors.textMuted),
             ),
           ),
         ],
@@ -231,50 +207,83 @@ class ProfileScreen extends ConsumerWidget {
   Future<void> _editProfile(BuildContext context, WidgetRef ref) async {
     final profile = ref.read(profileProvider).valueOrNull;
     final ctrl = TextEditingController(text: profile?.name ?? 'Saya');
-    var colorHex = profile?.avatarColor ?? '#280155';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ubah profil'),
+        content: TextField(
+          controller: ctrl,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'Nama panggilan'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(100, 42)),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      final name = ctrl.text.trim().isEmpty ? 'Saya' : ctrl.text.trim();
+      await ref.read(profileProvider.notifier).updateProfile(name: name);
+    }
+    ctrl.dispose();
+  }
 
+  Future<void> _editOpeningBalance(BuildContext context, WidgetRef ref) async {
+    final profile = ref.read(profileProvider).valueOrNull;
+    String initial(int v) => v != 0 ? Money.format(v, withSymbol: false) : '';
+    final danaCtrl = TextEditingController(
+      text: initial(profile?.openingDanaSimpan ?? 0),
+    );
+    final dompetCtrl = TextEditingController(
+      text: initial(profile?.openingDompetHarian ?? 0),
+    );
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Ubah profil'),
+          title: const Text('Saldo awal'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TextField(
-                controller: ctrl,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nama panggilan'),
+                controller: danaCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [RupiahInputFormatter()],
+                onChanged: (_) => setDialogState(() {}),
+                decoration: const InputDecoration(
+                  labelText: 'Dana Simpan',
+                  prefixText: 'Rp ',
+                  helperText: 'Untuk pengeluaran besar / non-harian.',
+                ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Warna profil',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              TextField(
+                controller: dompetCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [RupiahInputFormatter()],
+                onChanged: (_) => setDialogState(() {}),
+                decoration: const InputDecoration(
+                  labelText: 'Dompet Harian',
+                  prefixText: 'Rp ',
+                  helperText: 'Untuk makan, jajan, transport, dan sejenisnya.',
+                ),
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: MoneyLogColors.paletteHex.take(7).map((hex) {
-                  final c = MoneyLogColors.fromHex(hex);
-                  final selected = colorHex == hex;
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => setDialogState(() => colorHex = hex),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: c,
-                        shape: BoxShape.circle,
-                        border: selected
-                            ? Border.all(color: Colors.black, width: 2.2)
-                            : null,
-                      ),
-                    ),
-                  );
-                }).toList(),
+              const SizedBox(height: 12),
+              Text(
+                'Total saldo awal: ${Money.format(Money.parse(danaCtrl.text) + Money.parse(dompetCtrl.text))}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: MoneyLogColors.primary,
+                ),
               ),
             ],
           ),
@@ -293,89 +302,20 @@ class ProfileScreen extends ConsumerWidget {
       ),
     );
     if (ok == true) {
-      final name = ctrl.text.trim().isEmpty ? 'Saya' : ctrl.text.trim();
       await ref
           .read(profileProvider.notifier)
-          .updateProfile(name: name, avatarColor: colorHex);
-    }
-    ctrl.dispose();
-  }
-
-  Future<void> _editOpeningBalance(BuildContext context, WidgetRef ref) async {
-    final profile = ref.read(profileProvider).valueOrNull;
-    final ctrl = TextEditingController(
-      text: (profile?.openingBalance ?? 0) > 0
-          ? Money.format(profile!.openingBalance, withSymbol: false)
-          : '',
-    );
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ubah saldo awal'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [RupiahInputFormatter()],
-          decoration: const InputDecoration(
-            labelText: 'Saldo awal',
-            prefixText: 'Rp ',
-            helperText: 'Titik mulai saldo, tidak dihitung pemasukan bulan ini.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(100, 42)),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      await ref
-          .read(profileProvider.notifier)
-          .updateProfile(openingBalance: Money.parse(ctrl.text));
+          .updateProfile(
+            openingDanaSimpan: Money.parse(danaCtrl.text),
+            openingDompetHarian: Money.parse(dompetCtrl.text),
+          );
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Saldo awal tersimpan.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Saldo awal tersimpan.')));
       }
     }
-    ctrl.dispose();
-  }
-
-  Future<void> _confirmReset(BuildContext context, WidgetRef ref) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reset semua data?'),
-        content: const Text(
-          'Semua transaksi, wishlist, pos dana minimal tabungan, dan kategori kustom akan dihapus permanen dari perangkat ini.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: MoneyLogColors.expense,
-              minimumSize: const Size(100, 42),
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Reset'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      await resetAllAppData(ref);
-    }
+    danaCtrl.dispose();
+    dompetCtrl.dispose();
   }
 }
 

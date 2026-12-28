@@ -6,7 +6,6 @@ import '../core/transaction_logic.dart';
 import '../data/database_helper.dart';
 import '../models/category_model.dart';
 import '../models/profile_model.dart';
-import '../models/protected_fund_model.dart';
 import '../models/quick_amount_model.dart';
 import '../models/transaction_model.dart';
 import '../models/wishlist_model.dart';
@@ -24,14 +23,21 @@ class ProfileNotifier extends AsyncNotifier<ProfileModel> {
 
   Future<void> updateProfile({
     String? name,
-    int? openingBalance,
+    int? openingDanaSimpan,
+    int? openingDompetHarian,
+    bool? hideDanaSimpan,
+    bool? hideDompetHarian,
     String? avatarColor,
     bool? onboardingDone,
   }) async {
-    final current = state.valueOrNull ?? await ref.read(databaseProvider).getProfile();
+    final current =
+        state.valueOrNull ?? await ref.read(databaseProvider).getProfile();
     final updated = current.copyWith(
       name: name,
-      openingBalance: openingBalance,
+      openingDanaSimpan: openingDanaSimpan,
+      openingDompetHarian: openingDompetHarian,
+      hideDanaSimpan: hideDanaSimpan,
+      hideDompetHarian: hideDompetHarian,
       avatarColor: avatarColor,
       onboardingDone: onboardingDone,
       updatedAt: DateTime.now().toIso8601String(),
@@ -41,8 +47,9 @@ class ProfileNotifier extends AsyncNotifier<ProfileModel> {
   }
 }
 
-final profileProvider =
-    AsyncNotifierProvider<ProfileNotifier, ProfileModel>(ProfileNotifier.new);
+final profileProvider = AsyncNotifierProvider<ProfileNotifier, ProfileModel>(
+  ProfileNotifier.new,
+);
 
 // --- Categories ---
 class CategoriesNotifier extends AsyncNotifier<List<CategoryModel>> {
@@ -50,7 +57,7 @@ class CategoriesNotifier extends AsyncNotifier<List<CategoryModel>> {
   Future<List<CategoryModel>> build() =>
       ref.read(databaseProvider).getCategories(includeArchived: true);
 
-  Future<void> addCategory({
+  Future<CategoryModel> addCategory({
     required String name,
     required TransactionType type,
     required String iconKey,
@@ -73,6 +80,7 @@ class CategoriesNotifier extends AsyncNotifier<List<CategoryModel>> {
     );
     await ref.read(databaseProvider).upsertCategory(category);
     ref.invalidateSelf();
+    return category;
   }
 
   Future<void> updateCategory(CategoryModel category) async {
@@ -81,7 +89,9 @@ class CategoriesNotifier extends AsyncNotifier<List<CategoryModel>> {
   }
 
   Future<bool> deleteOrArchive(String id) async {
-    final archived = await ref.read(databaseProvider).deleteOrArchiveCategory(id);
+    final archived = await ref
+        .read(databaseProvider)
+        .deleteOrArchiveCategory(id);
     ref.invalidateSelf();
     return archived;
   }
@@ -89,8 +99,8 @@ class CategoriesNotifier extends AsyncNotifier<List<CategoryModel>> {
 
 final categoriesProvider =
     AsyncNotifierProvider<CategoriesNotifier, List<CategoryModel>>(
-  CategoriesNotifier.new,
-);
+      CategoriesNotifier.new,
+    );
 
 final categoryMapProvider = Provider<Map<String, CategoryModel>>((ref) {
   final list = ref.watch(categoriesProvider).valueOrNull ?? [];
@@ -109,6 +119,7 @@ class TransactionsNotifier extends AsyncNotifier<List<TransactionModel>> {
     required String categoryId,
     required String date,
     String note = '',
+    WalletType wallet = WalletType.daily,
   }) async {
     final now = DateTime.now().toIso8601String();
     final tx = TransactionModel(
@@ -118,6 +129,7 @@ class TransactionsNotifier extends AsyncNotifier<List<TransactionModel>> {
       categoryId: categoryId,
       date: date,
       note: note.trim(),
+      wallet: wallet,
       createdAt: now,
       updatedAt: now,
     );
@@ -145,8 +157,8 @@ class TransactionsNotifier extends AsyncNotifier<List<TransactionModel>> {
 
 final transactionsProvider =
     AsyncNotifierProvider<TransactionsNotifier, List<TransactionModel>>(
-  TransactionsNotifier.new,
-);
+      TransactionsNotifier.new,
+    );
 
 // --- Wishlists ---
 class WishlistsNotifier extends AsyncNotifier<List<WishlistModel>> {
@@ -187,7 +199,9 @@ class WishlistsNotifier extends AsyncNotifier<List<WishlistModel>> {
 
   Future<void> updateWishlist(WishlistModel item) async {
     final now = DateTime.now().toIso8601String();
-    await ref.read(databaseProvider).upsertWishlist(item.copyWith(updatedAt: now));
+    await ref
+        .read(databaseProvider)
+        .upsertWishlist(item.copyWith(updatedAt: now));
     ref.invalidateSelf();
   }
 
@@ -227,72 +241,26 @@ class WishlistsNotifier extends AsyncNotifier<List<WishlistModel>> {
 
 final wishlistsProvider =
     AsyncNotifierProvider<WishlistsNotifier, List<WishlistModel>>(
-  WishlistsNotifier.new,
-);
-
-// --- Protected Funds (Dana Minimal Tabungan) ---
-class ProtectedFundsNotifier extends AsyncNotifier<List<ProtectedFundModel>> {
-  @override
-  Future<List<ProtectedFundModel>> build() =>
-      ref.read(databaseProvider).getProtectedFunds();
-
-  Future<void> addFund({
-    required String name,
-    required int minAmount,
-    String colorHex = '#280155',
-    String iconKey = 'shield',
-    String note = '',
-  }) async {
-    final now = DateTime.now().toIso8601String();
-    final item = ProtectedFundModel(
-      id: 'pf-${_uuid.v4()}',
-      name: name.trim(),
-      minAmount: minAmount,
-      colorHex: colorHex,
-      iconKey: iconKey,
-      note: note.trim(),
-      isActive: true,
-      createdAt: now,
-      updatedAt: now,
+      WishlistsNotifier.new,
     );
-    await ref.read(databaseProvider).upsertProtectedFund(item);
-    ref.invalidateSelf();
-  }
-
-  Future<void> updateFund(ProtectedFundModel item) async {
-    final updated = item.copyWith(updatedAt: DateTime.now().toIso8601String());
-    await ref.read(databaseProvider).upsertProtectedFund(updated);
-    ref.invalidateSelf();
-  }
-
-  Future<void> deleteFund(String id) async {
-    await ref.read(databaseProvider).deleteProtectedFund(id);
-    ref.invalidateSelf();
-  }
-}
-
-final protectedFundsProvider =
-    AsyncNotifierProvider<ProtectedFundsNotifier, List<ProtectedFundModel>>(
-  ProtectedFundsNotifier.new,
-);
 
 // --- Derived Balance Summary ---
 final balanceSummaryProvider = Provider<BalanceSummary>((ref) {
-  final openingBalance = ref.watch(profileProvider).valueOrNull?.openingBalance ?? 0;
+  final profile = ref.watch(profileProvider).valueOrNull;
   final transactions = ref.watch(transactionsProvider).valueOrNull ?? [];
-  final protectedFunds = ref.watch(protectedFundsProvider).valueOrNull ?? [];
   final wishlists = ref.watch(wishlistsProvider).valueOrNull ?? [];
   return computeBalanceSummary(
-    openingBalance: openingBalance,
+    openingDanaSimpan: profile?.openingDanaSimpan ?? 0,
+    openingDompetHarian: profile?.openingDompetHarian ?? 0,
     transactions: transactions,
-    protectedFunds: protectedFunds,
     wishlists: wishlists,
   );
 });
 
 // --- Reports Filter State ---
-final reportTimeRangeProvider =
-    StateProvider<TimeRangeOption>((ref) => TimeRangeOption.thisMonth);
+final reportTimeRangeProvider = StateProvider<TimeRangeOption>(
+  (ref) => TimeRangeOption.thisMonth,
+);
 
 final reportCustomRangeProvider = StateProvider<DateRangeValue?>((ref) => null);
 
@@ -356,16 +324,19 @@ class QuickAmountsNotifier extends AsyncNotifier<List<QuickAmountModel>> {
 
 final quickAmountsProvider =
     AsyncNotifierProvider<QuickAmountsNotifier, List<QuickAmountModel>>(
-  QuickAmountsNotifier.new,
-);
+      QuickAmountsNotifier.new,
+    );
 
 // --- Helper Reset Semua Data ---
-Future<void> resetAllAppData(WidgetRef ref) async {
-  await ref.read(databaseProvider).resetAllData();
+void invalidateAllAppData(WidgetRef ref) {
   ref.invalidate(profileProvider);
   ref.invalidate(categoriesProvider);
   ref.invalidate(transactionsProvider);
   ref.invalidate(wishlistsProvider);
-  ref.invalidate(protectedFundsProvider);
   ref.invalidate(quickAmountsProvider);
+}
+
+Future<void> resetAllAppData(WidgetRef ref) async {
+  await ref.read(databaseProvider).resetAllData();
+  invalidateAllAppData(ref);
 }

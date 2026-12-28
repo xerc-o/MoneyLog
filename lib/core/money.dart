@@ -14,6 +14,10 @@ class Money {
     return withSymbol ? '${prefix}Rp $formatted' : '$prefix$formatted';
   }
 
+  /// Samarkan saldo seperti mobile banking, mis. `Rp ••••••`.
+  static String formatMasked(int amount, {required bool hidden}) =>
+      hidden ? 'Rp ••••••' : format(amount);
+
   static String formatSigned(int amount, {required bool isIncome}) {
     final sign = isIncome ? '+' : '-';
     return '$sign${format(amount.abs())}';
@@ -32,7 +36,9 @@ class Money {
       return '$prefix${v.replaceAll('.', ',')}jt';
     }
     if (abs >= 1000) {
-      final v = (abs / 1000).toStringAsFixed(abs >= 10000 ? 0 : 1).replaceAll('.0', '');
+      final v = (abs / 1000)
+          .toStringAsFixed(abs >= 10000 ? 0 : 1)
+          .replaceAll('.0', '');
       return '$prefix${v.replaceAll('.', ',')}rb';
     }
     return '$prefix$abs';
@@ -91,8 +97,18 @@ class Money {
 
   static String formatTanggalSingkat(DateTime date) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
     ];
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
@@ -105,8 +121,18 @@ class Money {
 
   static String formatBulanTahun(DateTime date) {
     const months = [
-      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
     ];
     return '${months[date.month - 1]} ${date.year}';
   }

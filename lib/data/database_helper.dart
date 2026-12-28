@@ -21,7 +21,7 @@ class DatabaseHelper {
     final fullPath = p.join(dbPath, 'moneylog.db');
     _db = await openDatabase(
       fullPath,
-      version: 2,
+      version: 3,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -36,6 +36,9 @@ class DatabaseHelper {
           _seedDefaultQuickAmounts(batch);
           await batch.commit(noResult: true);
         }
+        if (oldVersion < 3) {
+          await _migrateToTwoWallets(db);
+        }
       },
     );
     return _db!;
@@ -47,6 +50,10 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY CHECK (id = 1),
         name TEXT NOT NULL,
         opening_balance INTEGER NOT NULL DEFAULT 0,
+        opening_dana_simpan INTEGER NOT NULL DEFAULT 0,
+        opening_dompet_harian INTEGER NOT NULL DEFAULT 0,
+        hide_dana_simpan INTEGER NOT NULL DEFAULT 1,
+        hide_dompet_harian INTEGER NOT NULL DEFAULT 1,
         avatar_color TEXT NOT NULL DEFAULT '#280155',
         onboarding_done INTEGER NOT NULL DEFAULT 0,
         updated_at TEXT NOT NULL
@@ -75,6 +82,7 @@ class DatabaseHelper {
         category_id TEXT NOT NULL,
         date TEXT NOT NULL,
         note TEXT NOT NULL DEFAULT '',
+        wallet TEXT NOT NULL DEFAULT 'daily' CHECK (wallet IN ('daily', 'savings')),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         FOREIGN KEY (category_id) REFERENCES categories(id)
@@ -156,7 +164,6 @@ class DatabaseHelper {
       'profile',
       ProfileModel(
         name: 'Saya',
-        openingBalance: 0,
         avatarColor: '#280155',
         onboardingDone: false,
         updatedAt: now,
@@ -165,7 +172,11 @@ class DatabaseHelper {
     );
 
     for (final cat in buildDefaultCategories()) {
-      batch.insert('categories', cat.toMap(), conflictAlgorithm: ConflictAlgorithm.ignore);
+      batch.insert(
+        'categories',
+        cat.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
     }
 
     _seedDefaultQuickAmounts(batch);
@@ -180,7 +191,6 @@ class DatabaseHelper {
     if (rows.isEmpty) {
       final fallback = ProfileModel(
         name: 'Saya',
-        openingBalance: 0,
         avatarColor: '#280155',
         onboardingDone: false,
         updatedAt: DateTime.now().toIso8601String(),
@@ -201,7 +211,9 @@ class DatabaseHelper {
   }
 
   // --- Categories ---
-  Future<List<CategoryModel>> getCategories({bool includeArchived = true}) async {
+  Future<List<CategoryModel>> getCategories({
+    bool includeArchived = true,
+  }) async {
     final db = await database;
     final rows = await db.query(
       'categories',
@@ -223,7 +235,8 @@ class DatabaseHelper {
   /// Jika kategori sudah pernah dipakai di transaksi, arsipkan saja agar histori tetap aman.
   Future<bool> deleteOrArchiveCategory(String id) async {
     final db = await database;
-    final used = Sqflite.firstIntValue(
+    final used =
+        Sqflite.firstIntValue(
           await db.rawQuery(
             'SELECT COUNT(*) FROM transactions WHERE category_id = ?',
             [id],
@@ -346,6 +359,108 @@ class DatabaseHelper {
       final batch = txn.batch();
       _seedDefaultQuickAmounts(batch);
       await batch.commit(noResult: true);
+    });
+  }
+
+  /// v2 -> v3: skema lama (saldo awal + dana terkunci + wishlist)
+  /// dipetakan ke Dana Simpan + Dompet Harian tanpa mengubah total
+  /// saldo awal. Dompet Harian hasil migrasi = "saldo aman" lama,
+  /// Dana Simpan = dana terkunci lama (setoran wishlist sudah
+  /// terpotong dari Dana Simpan pada skema baru).
+  Future<void> _migrateToTwoWallets(Database db) async {
+    await db.execute(
+      'ALTER TABLE profile ADD COLUMN opening_dana_simpan INTEGER NOT NULL DEFAULT 0',
+    );
+    await db.execute(
+      'ALTER TABLE profile ADD COLUMN opening_dompet_harian INTEGER NOT NULL DEFAULT 0',
+    );
+    await db.execute(
+      'ALTER TABLE profile ADD COLUMN hide_dana_simpan INTEGER NOT NULL DEFAULT 1',
+    );
+    await db.execute(
+      'ALTER TABLE profile ADD COLUMN hide_dompet_harian INTEGER NOT NULL DEFAULT 1',
+    );
+    await db.execute(
+      "ALTER TABLE transactions ADD COLUMN wallet TEXT NOT NULL DEFAULT 'daily'",
+    );
+
+    final profileRows = await db.query('profile', where: 'id = 1', limit: 1);
+    if (profileRows.isNotEmpty) {
+      final opening = (profileRows.first['opening_balance'] as int?) ?? 0;
+      final protectedSum =
+          Sqflite.firstIntValue(
+            await db.rawQuery(
+              'SELECT COALESCE(SUM(min_amount), 0) FROM protected_funds WHERE is_active = 1',
+            ),
+          ) ??
+          0;
+      final wishlistSum =
+          Sqflite.firstIntValue(
+            await db.rawQuery(
+              'SELECT COALESCE(SUM(saved_amount), 0) FROM wishlists',
+            ),
+          ) ??
+          0;
+      await db.update('profile', {
+        'opening_dana_simpan': protectedSum + wishlistSum,
+        'opening_dompet_harian': opening - protectedSum - wishlistSum,
+      }, where: 'id = 1');
+    }
+
+    // Kategori bawaan baru (Refreshing, Tak terduga) untuk pengguna lama.
+    final batch = db.batch();
+    for (final cat in buildDefaultCategories()) {
+      batch.insert(
+        'categories',
+        cat.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+    // Lainnya selalu paling akhir.
+    batch.rawUpdate(
+      "UPDATE categories SET sort_order = 99 WHERE id IN ('sys-lainnya-keluar', 'sys-lainnya-masuk')",
+    );
+    await batch.commit(noResult: true);
+  }
+
+  // --- Backup / restore antar perangkat ---
+  static const List<String> backupTables = [
+    'profile',
+    'categories',
+    'transactions',
+    'wishlists',
+    'protected_funds',
+    'quick_amounts',
+  ];
+
+  Future<Map<String, List<Map<String, Object?>>>> exportAllTables() async {
+    final db = await database;
+    final result = <String, List<Map<String, Object?>>>{};
+    for (final table in backupTables) {
+      result[table] = await db.query(table);
+    }
+    return result;
+  }
+
+  /// Ganti seluruh isi database dengan isi backup (satu transaksi).
+  Future<void> importAllTables(
+    Map<String, List<Map<String, Object?>>> tables,
+  ) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      // Urutan hapus: anak dulu agar foreign key aman.
+      for (final table in backupTables.reversed) {
+        await txn.delete(table);
+      }
+      for (final table in backupTables) {
+        for (final row in tables[table] ?? const <Map<String, Object?>>[]) {
+          await txn.insert(
+            table,
+            row,
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      }
     });
   }
 

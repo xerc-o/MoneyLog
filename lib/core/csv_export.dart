@@ -19,13 +19,14 @@ String buildTransactionsCsv({
   required Map<String, CategoryModel> categoryMap,
 }) {
   final buffer = StringBuffer();
-  buffer.writeln('Tanggal,Jenis,Kategori,Nominal (Rp),Catatan');
+  buffer.writeln('Tanggal,Jenis,Kategori,Sumber,Nominal (Rp),Catatan');
   for (final tx in transactions) {
     final categoryName = categoryMap[tx.categoryId]?.name ?? 'Kategori lama';
     final row = [
       tx.date,
       tx.type.label,
       categoryName,
+      tx.wallet.label,
       tx.amount.toString(),
       tx.note.replaceAll('\r\n', ' ').replaceAll('\n', ' '),
     ].map(_escapeCsv).join(',');
@@ -48,9 +49,8 @@ Future<String> exportAndShareTransactionsCsv({
   final file = File('${dir.path}/$fileName');
   await file.writeAsString(csv, flush: true);
 
-  await Share.shareXFiles(
-    [XFile(file.path, mimeType: 'text/csv')],
-    text: 'Ekspor transaksi MoneyLog (${transactions.length} transaksi)',
-  );
+  await Share.shareXFiles([
+    XFile(file.path, mimeType: 'text/csv'),
+  ], text: 'Ekspor transaksi MoneyLog (${transactions.length} transaksi)');
   return fileName;
 }

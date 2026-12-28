@@ -76,7 +76,9 @@ class TransactionDetailScreen extends ConsumerWidget {
               );
               if (confirmed != true) return;
               final backup = tx;
-              await ref.read(transactionsProvider.notifier).deleteTransaction(tx.id);
+              await ref
+                  .read(transactionsProvider.notifier)
+                  .deleteTransaction(tx.id);
               if (!context.mounted) return;
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context).showSnackBar(
@@ -109,16 +111,13 @@ class TransactionDetailScreen extends ConsumerWidget {
                     width: 56,
                     height: 56,
                     decoration: BoxDecoration(
-                      color: MoneyLogColors.alpha(
-                        MoneyLogColors.fromHex(cat?.colorHex ?? '#280155'),
-                        0.14,
-                      ),
+                      color: MoneyLogColors.alpha(MoneyLogColors.primary, 0.14),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Icon(
                       MoneyLogIcons.fromKey(cat?.iconKey ?? 'more'),
                       size: 28,
-                      color: MoneyLogColors.fromHex(cat?.colorHex ?? '#280155'),
+                      color: MoneyLogColors.primary,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -146,11 +145,18 @@ class TransactionDetailScreen extends ConsumerWidget {
           Card(
             child: Column(
               children: [
-                _InfoRow(label: 'Kategori', value: cat?.name ?? 'Kategori lama'),
+                _InfoRow(
+                  label: 'Kategori',
+                  value: cat?.name ?? 'Kategori lama',
+                ),
+                const Divider(),
+                _InfoRow(label: 'Sumber dana', value: tx.wallet.label),
                 const Divider(),
                 _InfoRow(
                   label: 'Tanggal',
-                  value: Money.formatTanggalLengkap(Money.parseIsoDate(tx.date)),
+                  value: Money.formatTanggalLengkap(
+                    Money.parseIsoDate(tx.date),
+                  ),
                 ),
                 const Divider(),
                 _InfoRow(

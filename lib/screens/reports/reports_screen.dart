@@ -186,32 +186,38 @@ class ReportsScreen extends ConsumerWidget {
             Card(
               child: Column(
                 children: [
-                  for (var i = 0; i < analytics.monthlySummaries.length; i++) ...[
-                    Builder(builder: (context) {
-                      final m = analytics.monthlySummaries[i];
-                      return ListTile(
-                        title: Text(
-                          m.label,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Text(
-                          'Masuk ${Money.formatCompact(m.income)} • Keluar ${Money.formatCompact(m.expense)}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: MoneyLogColors.textSecondary,
+                  for (
+                    var i = 0;
+                    i < analytics.monthlySummaries.length;
+                    i++
+                  ) ...[
+                    Builder(
+                      builder: (context) {
+                        final m = analytics.monthlySummaries[i];
+                        return ListTile(
+                          title: Text(
+                            m.label,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
-                        ),
-                        trailing: Text(
-                          Money.format(m.net),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: m.net >= 0
-                                ? MoneyLogColors.income
-                                : MoneyLogColors.expense,
+                          subtitle: Text(
+                            'Masuk ${Money.formatCompact(m.income)} • Keluar ${Money.formatCompact(m.expense)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: MoneyLogColors.textSecondary,
+                            ),
                           ),
-                        ),
-                      );
-                    }),
+                          trailing: Text(
+                            Money.format(m.net),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: m.net >= 0
+                                  ? MoneyLogColors.income
+                                  : MoneyLogColors.expense,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                     if (i != analytics.monthlySummaries.length - 1)
                       const Divider(),
                   ],
@@ -359,57 +365,61 @@ class _CategoryBreakdownCard extends StatelessWidget {
         child: Column(
           children: [
             for (var i = 0; i < items.length; i++) ...[
-              Builder(builder: (context) {
-                final item = items[i];
-                final cat = categoryMap[item.categoryId];
-                final color = MoneyLogColors.fromHex(cat?.colorHex ?? '#280155');
-                final ratio = grandTotal <= 0 ? 0.0 : (item.total / grandTotal);
-                final pct = (ratio * 100).round();
+              Builder(
+                builder: (context) {
+                  final item = items[i];
+                  final cat = categoryMap[item.categoryId];
+                  const color = MoneyLogColors.primary;
+                  final ratio = grandTotal <= 0
+                      ? 0.0
+                      : (item.total / grandTotal);
+                  final pct = (ratio * 100).round();
 
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            MoneyLogIcons.fromKey(cat?.iconKey ?? 'more'),
-                            color: color,
-                            size: 19,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              cat?.name ?? 'Kategori lama',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13.5,
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              MoneyLogIcons.fromKey(cat?.iconKey ?? 'more'),
+                              color: color,
+                              size: 19,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                cat?.name ?? 'Kategori lama',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13.5,
+                                ),
                               ),
                             ),
-                          ),
-                          Text(
-                            '${Money.format(item.total)} ($pct%)',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12.5,
+                            Text(
+                              '${Money.format(item.total)} ($pct%)',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          value: ratio.clamp(0.0, 1.0),
-                          minHeight: 7,
-                          backgroundColor: MoneyLogColors.primarySoft,
-                          valueColor: AlwaysStoppedAnimation<Color>(color),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
+                        const SizedBox(height: 6),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            value: ratio.clamp(0.0, 1.0),
+                            minHeight: 7,
+                            backgroundColor: MoneyLogColors.primarySoft,
+                            valueColor: AlwaysStoppedAnimation<Color>(color),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
             ],
           ],
         ),

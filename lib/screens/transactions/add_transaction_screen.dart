@@ -7,6 +7,8 @@ import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../models/transaction_model.dart';
 import '../../providers/app_providers.dart';
+import '../../models/category_model.dart';
+import '../profile/category_form_sheet.dart';
 import '../profile/quick_amounts_screen.dart';
 
 class AddTransactionScreen extends ConsumerStatefulWidget {
@@ -25,6 +27,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   late TextEditingController _noteCtrl;
   late DateTime _selectedDate;
   String? _selectedCategoryId;
+  late WalletType _wallet;
   bool _saving = false;
 
   bool get _isEditing => widget.existing != null;
@@ -40,6 +43,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     _noteCtrl = TextEditingController(text: e?.note ?? '');
     _selectedDate = e != null ? Money.parseIsoDate(e.date) : DateTime.now();
     _selectedCategoryId = e?.categoryId;
+    _wallet = e?.wallet ?? WalletType.daily;
   }
 
   @override
@@ -61,30 +65,25 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     }
   }
 
-  Future<bool> _confirmIfBreaksProtected(int amount) async {
+  Future<bool> _confirmIfExceedsWallet(int amount) async {
     if (_type != TransactionType.expense) return true;
-
     final summary = ref.read(balanceSummaryProvider);
-    final oldImpact = (_isEditing && widget.existing!.type == TransactionType.expense)
-        ? widget.existing!.amount
-        : (_isEditing ? -widget.existing!.amount : 0);
-    final projectedSafe = summary.safeToSpend + oldImpact - amount;
-
-    if (summary.totalReserved <= 0 || projectedSafe >= 0) return true;
-
+    var projected = summary.balanceOf(_wallet) - amount;
+    // Saat mengubah transaksi lama di kantong yang sama, kembalikan
+    // dampak lamanya dulu agar proyeksinya akurat.
+    final e = widget.existing;
+    if (e != null && e.wallet == _wallet) {
+      projected += e.type == TransactionType.expense ? e.amount : -e.amount;
+    }
+    if (projected >= 0) return true;
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.shield_outlined, color: MoneyLogColors.warning),
-            SizedBox(width: 8),
-            Expanded(child: Text('Menyentuh Dana Terkunci')),
-          ],
-        ),
+        title: Text('Melebihi saldo ${_wallet.label}'),
         content: Text(
-          'Pengeluaran ${Money.format(amount)} ini akan membuat saldo aman dibelanjakan menjadi ${Money.format(projectedSafe)} '
-          'dan menyentuh dana minimal tabungan / wishlist.\n\nYakin tetap simpan?',
+          'Pengeluaran ${Money.format(amount)} ini akan membuat '
+          '${_wallet.label} menjadi ${Money.format(projected)}.\n\n'
+          'Yakin tetap simpan?',
         ),
         actions: [
           TextButton(
@@ -105,6 +104,77 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     return result == true;
   }
 
+  /// Kategori "Lainnya": bisa dipakai apa adanya, diubah namanya/ikonnya,
+  /// atau dijadikan kategori baru yang lebih spesifik.
+  Future<void> _onLainnyaTapped(CategoryModel lainnya) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(
+                Icons.more_horiz_rounded,
+                color: MoneyLogColors.primary,
+              ),
+              title: const Text('Pakai "Lainnya"'),
+              subtitle: const Text('Catat transaksi ini sebagai Lainnya'),
+              onTap: () => Navigator.pop(context, 'use'),
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.add_circle_outline_rounded,
+                color: MoneyLogColors.primary,
+              ),
+              title: const Text('Buat kategori baru'),
+              subtitle: const Text(
+                'Misal: Kopi, Servis motor, Bonus — langsung terpilih',
+              ),
+              onTap: () => Navigator.pop(context, 'new'),
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.edit_outlined,
+                color: MoneyLogColors.primary,
+              ),
+              title: const Text('Ubah kategori "Lainnya"'),
+              subtitle: const Text('Ganti nama dan ikonnya'),
+              onTap: () => Navigator.pop(context, 'edit'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'use') {
+      setState(() => _selectedCategoryId = lainnya.id);
+    } else if (action == 'new') {
+      final created = await showCategoryFormSheet(context, ref, type: _type);
+      if (created != null && mounted) {
+        setState(() => _selectedCategoryId = created.id);
+      }
+    } else if (action == 'edit') {
+      final edited = await showCategoryFormSheet(
+        context,
+        ref,
+        type: _type,
+        existing: lainnya,
+      );
+      if (edited != null && mounted) {
+        setState(() => _selectedCategoryId = edited.id);
+      }
+    }
+  }
+
+  Future<void> _addCategory() async {
+    final created = await showCategoryFormSheet(context, ref, type: _type);
+    if (created != null && mounted) {
+      setState(() => _selectedCategoryId = created.id);
+    }
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     final amount = Money.parse(_amountCtrl.text);
@@ -121,7 +191,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       return;
     }
 
-    final ok = await _confirmIfBreaksProtected(amount);
+    final ok = await _confirmIfExceedsWallet(amount);
     if (!ok) return;
 
     setState(() => _saving = true);
@@ -133,15 +203,19 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         categoryId: _selectedCategoryId,
         date: isoDate,
         note: _noteCtrl.text.trim(),
+        wallet: _wallet,
       );
       await ref.read(transactionsProvider.notifier).updateTransaction(updated);
     } else {
-      await ref.read(transactionsProvider.notifier).addTransaction(
+      await ref
+          .read(transactionsProvider.notifier)
+          .addTransaction(
             type: _type,
             amount: amount,
             categoryId: _selectedCategoryId!,
             date: isoDate,
             note: _noteCtrl.text.trim(),
+            wallet: _wallet,
           );
     }
 
@@ -159,11 +233,13 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   @override
   Widget build(BuildContext context) {
     final categories = (ref.watch(categoriesProvider).valueOrNull ?? [])
-        .where((c) => c.type == _type && (!c.isArchived || c.id == _selectedCategoryId))
+        .where(
+          (c) =>
+              c.type == _type && (!c.isArchived || c.id == _selectedCategoryId),
+        )
         .toList();
-    final balance = ref.watch(balanceSummaryProvider);
     final quickAmounts = [
-      ...(ref.watch(quickAmountsProvider).valueOrNull ?? [])
+      ...(ref.watch(quickAmountsProvider).valueOrNull ?? []),
     ]..sort((a, b) => a.amount.compareTo(b.amount));
     final currentAmount = Money.parse(_amountCtrl.text);
 
@@ -195,47 +271,28 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               });
             },
           ),
-          if (_type == TransactionType.expense && balance.totalReserved > 0) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: balance.safeToSpend >= 0
-                    ? MoneyLogColors.primaryTint
-                    : MoneyLogColors.warningSoft,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: balance.safeToSpend >= 0
-                      ? MoneyLogColors.border
-                      : const Color(0xFFF3C68F),
-                ),
+          const SizedBox(height: 14),
+          const Text(
+            'Sumber dana',
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<WalletType>(
+            segments: const [
+              ButtonSegment(
+                value: WalletType.daily,
+                label: Text('Dompet Harian'),
+                icon: Icon(Icons.account_balance_wallet_rounded),
               ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.shield_rounded,
-                    size: 18,
-                    color: balance.safeToSpend >= 0
-                        ? MoneyLogColors.primary
-                        : MoneyLogColors.warning,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Saldo aman dibelanjakan: ${Money.format(balance.safeToSpend)}',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: balance.safeToSpend >= 0
-                            ? MoneyLogColors.primary
-                            : MoneyLogColors.warning,
-                      ),
-                    ),
-                  ),
-                ],
+              ButtonSegment(
+                value: WalletType.savings,
+                label: Text('Dana Simpan'),
+                icon: Icon(Icons.savings_rounded),
               ),
-            ),
-          ],
+            ],
+            selected: {_wallet},
+            onSelectionChanged: (set) => setState(() => _wallet = set.first),
+          ),
           const SizedBox(height: 16),
           TextField(
             controller: _amountCtrl,
@@ -266,8 +323,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                     color: selected ? Colors.white : MoneyLogColors.primary,
                   ),
                   onSelected: (_) {
-                    final formatted =
-                        Money.format(preset.amount, withSymbol: false);
+                    final formatted = Money.format(
+                      preset.amount,
+                      withSymbol: false,
+                    );
                     setState(() {
                       _amountCtrl.value = TextEditingValue(
                         text: formatted,
@@ -310,24 +369,19 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
           const SizedBox(height: 10),
-          if (categories.isEmpty)
-            const Text(
-              'Belum ada kategori untuk jenis ini. Tambahkan dari menu Profil > Kelola kategori.',
-              style: TextStyle(color: MoneyLogColors.textSecondary, fontSize: 13),
-            )
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: categories.map((cat) {
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ...categories.map((cat) {
                 final selected = _selectedCategoryId == cat.id;
-                final color = MoneyLogColors.fromHex(cat.colorHex);
+                final isLainnya = cat.name.trim().toLowerCase() == 'lainnya';
                 return ChoiceChip(
                   selected: selected,
                   avatar: Icon(
                     MoneyLogIcons.fromKey(cat.iconKey),
                     size: 18,
-                    color: selected ? Colors.white : color,
+                    color: selected ? Colors.white : MoneyLogColors.primary,
                   ),
                   selectedColor: MoneyLogColors.primary,
                   labelStyle: TextStyle(
@@ -335,11 +389,33 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   ),
                   label: Text(cat.name),
-                  onSelected: (_) =>
-                      setState(() => _selectedCategoryId = cat.id),
+                  onSelected: (_) {
+                    if (isLainnya && !selected) {
+                      _onLainnyaTapped(cat);
+                    } else {
+                      setState(() => _selectedCategoryId = cat.id);
+                    }
+                  },
                 );
-              }).toList(),
-            ),
+              }),
+              ActionChip(
+                avatar: const Icon(
+                  Icons.add_rounded,
+                  size: 18,
+                  color: MoneyLogColors.primary,
+                ),
+                label: const Text(
+                  'Kategori baru',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: MoneyLogColors.primary,
+                  ),
+                ),
+                backgroundColor: MoneyLogColors.primaryTint,
+                onPressed: _addCategory,
+              ),
+            ],
+          ),
           const SizedBox(height: 18),
           InkWell(
             borderRadius: BorderRadius.circular(14),

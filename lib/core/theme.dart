@@ -26,9 +26,6 @@ class MoneyLogColors {
   static const Color warning = Color(0xFFB45309);
   static const Color warningSoft = Color(0xFFFFF4E5);
 
-  static const Color protected = Color(0xFF4A148C);
-  static const Color protectedSoft = Color(0xFFF3E5F5);
-
   static const List<String> paletteHex = [
     '#280155',
     '#6D4C9F',
@@ -105,9 +102,7 @@ ThemeData buildMoneyLogTheme() {
         backgroundColor: MoneyLogColors.primary,
         foregroundColor: Colors.white,
         minimumSize: const Size.fromHeight(48),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(
           fontFamily: 'Inter',
           fontSize: 15,
@@ -120,9 +115,7 @@ ThemeData buildMoneyLogTheme() {
         foregroundColor: MoneyLogColors.primary,
         side: const BorderSide(color: MoneyLogColors.primary),
         minimumSize: const Size.fromHeight(48),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(
           fontFamily: 'Inter',
           fontSize: 15,

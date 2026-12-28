@@ -5,17 +5,19 @@ Aplikasi pencatat keuangan **pribadi (personal use)** yang dibangun ulang dari r
 - **100% Penyimpanan Lokal (SQLite / `sqflite`)** — tanpa Firebase, tanpa akun, tanpa server, dan tanpa bot WhatsApp.
 - **Tema Ungu `#280155`** (menggantikan tema biru asli) dengan font **Inter**.
 - **Menu & Laman `Profil`** menggantikan `Keluarga` (semua fitur kelola keluarga/anggota/adek/kode undangan dihapus).
-- **Wishlist Motivasi Menabung** — catat target barang/impian, prioritas, target tanggal, progress bar, setor/tarik dana, dan tandai terwujud.
-- **Pemetaan Dana Minimal Tabungan (Protected Savings)** — kunci beberapa pos tabungan yang tidak boleh dibelanjakan, pantau **Saldo Aman Dibelanjakan**, dan dapatkan peringatan otomatis saat mencatat pengeluaran yang menembus batas aman.
+- **Dana Simpan & Dompet Harian** — dua kantong saldo: Dana Simpan untuk pengeluaran besar/non-harian, Dompet Harian untuk makan, jajan, transport, dst. Total saldo = keduanya. Transaksi default dari Dompet Harian (bisa dipilih Dana Simpan), dan kedua saldo bisa disamarkan seperti mobile banking (default tersamar, ketuk ikon mata).
+- **Wishlist** (submenu di Beranda) — catat target barang/impian, prioritas, target tanggal, progress bar, setor/tarik, dan tandai terwujud. Setoran wishlist diambil dari Dana Simpan sehingga mengurangi total saldo.
+- **Tombol Tambah di tengah** navigasi bawah (Beranda, Riwayat, Tambah, Laporan, Profil), semua ikon ungu `#280155`, termasuk kategori Refreshing dan Tak terduga. Kategori "Lainnya" bisa dipakai, diubah, atau dijadikan kategori baru langsung dari form transaksi.
 - **Laporan & Ekspor CSV** — perbandingan periode, rasio tabungan, rata-rata harian, pengeluaran terbesar, breakdown kategori/bulanan, dan share file CSV langsung di Android.
+- **Backup & pulihkan antar perangkat** — di Profil > Pengaturan lanjutan: ekspor satu file backup JSON, lalu impor file itu di perangkat lain. Reset semua data juga disembunyikan di Pengaturan lanjutan.
 
 ## Struktur Folder
-- `lib/core/` — tema (`#280155`), format Rupiah & tanggal Indonesia, ikon, kategori bawaan, logika analitik/saldo aman, ekspor CSV.
-- `lib/models/` — `profile_model`, `category_model`, `transaction_model`, `wishlist_model`, `protected_fund_model`.
+- `lib/core/` — tema (`#280155`), format Rupiah & tanggal Indonesia, ikon, kategori bawaan, logika analitik/saldo dua kantong, ekspor CSV, backup JSON.
+- `lib/models/` — `profile_model`, `category_model`, `transaction_model` (dengan kantong `wallet`), `wishlist_model`, `protected_fund_model` (legacy, untuk migrasi).
 - `lib/data/database_helper.dart` — skema & CRUD SQLite lokal (`moneylog.db`).
 - `lib/providers/app_providers.dart` — state management Riverpod.
-- `lib/screens/` — `onboarding`, `home`, `transactions`, `wishlist`, `reports`, dan `profile` (`protected_funds_screen`, `category_settings_screen`).
-- `test/money_and_logic_test.dart` — unit test formatter Rupiah, kalkulasi saldo aman, dan ekspor CSV.
+- `lib/screens/` — `onboarding`, `home` (Wishlist sebagai submenu), `transactions`, `wishlist`, `reports`, dan `profile` (`category_settings_screen`, `advanced_settings_screen`).
+- `test/money_and_logic_test.dart` — unit test formatter Rupiah, kalkulasi Dana Simpan/Dompet Harian, ekspor CSV, dan backup JSON.
 
 ## Cara Build APK
 

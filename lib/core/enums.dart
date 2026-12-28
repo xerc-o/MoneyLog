@@ -5,9 +5,9 @@ enum TransactionType {
   String get dbValue => name;
 
   String get label => switch (this) {
-        TransactionType.expense => 'Pengeluaran',
-        TransactionType.income => 'Pemasukan',
-      };
+    TransactionType.expense => 'Pengeluaran',
+    TransactionType.income => 'Pemasukan',
+  };
 
   static TransactionType fromDb(String value) {
     return value == 'income' ? TransactionType.income : TransactionType.expense;
@@ -20,10 +20,10 @@ enum TimeRangeOption {
   custom;
 
   String get label => switch (this) {
-        TimeRangeOption.thisMonth => 'Bulan ini',
-        TimeRangeOption.lastMonth => 'Bulan lalu',
-        TimeRangeOption.custom => 'Pilih tanggal',
-      };
+    TimeRangeOption.thisMonth => 'Bulan ini',
+    TimeRangeOption.lastMonth => 'Bulan lalu',
+    TimeRangeOption.custom => 'Pilih tanggal',
+  };
 }
 
 enum WishlistPriority {
@@ -42,5 +42,23 @@ enum WishlistPriority {
       3 => WishlistPriority.low,
       _ => WishlistPriority.medium,
     };
+  }
+}
+
+/// Kantong saldo MoneyLog.
+/// [daily] = Dompet Harian (default transaksi), [savings] = Dana Simpan.
+enum WalletType {
+  daily,
+  savings;
+
+  String get dbValue => name;
+
+  String get label => switch (this) {
+    WalletType.daily => 'Dompet Harian',
+    WalletType.savings => 'Dana Simpan',
+  };
+
+  static WalletType fromDb(String? value) {
+    return value == 'savings' ? WalletType.savings : WalletType.daily;
   }
 }

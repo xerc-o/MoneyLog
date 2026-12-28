@@ -10,13 +10,18 @@ import '../../models/category_model.dart';
 import '../../models/transaction_model.dart';
 import '../../models/wishlist_model.dart';
 import '../../providers/app_providers.dart';
-import '../profile/protected_funds_screen.dart';
 import '../transactions/transaction_detail_screen.dart';
+import '../wishlist/wishlist_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key, required this.onNavigateTab});
 
   final ValueChanged<int> onNavigateTab;
+
+  void _openWishlist(BuildContext context) {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const WishlistScreen()));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,9 +31,6 @@ class HomeScreen extends ConsumerWidget {
     final categoryMap = ref.watch(categoryMapProvider);
     final wishlists = (ref.watch(wishlistsProvider).valueOrNull ?? [])
         .where((w) => !w.isAchieved)
-        .toList();
-    final protectedFunds = (ref.watch(protectedFundsProvider).valueOrNull ?? [])
-        .where((f) => f.isActive)
         .toList();
 
     final thisMonth = DateRangeValue.forOption(TimeRangeOption.thisMonth);
@@ -67,27 +69,11 @@ class HomeScreen extends ConsumerWidget {
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Dana Minimal Tabungan',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ProtectedFundsScreen()),
-              );
-            },
-            icon: const Icon(
-              Icons.shield_outlined,
-              color: MoneyLogColors.primary,
-            ),
-          ),
-          const SizedBox(width: 4),
-        ],
       ),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(transactionsProvider);
           ref.invalidate(wishlistsProvider);
-          ref.invalidate(protectedFundsProvider);
           ref.invalidate(profileProvider);
         },
         child: ListView(
@@ -95,69 +81,64 @@ class HomeScreen extends ConsumerWidget {
           children: [
             _BalanceHeroCard(
               balance: balance,
+              hideDompet: profile?.hideDompetHarian ?? true,
+              hideDana: profile?.hideDanaSimpan ?? true,
               monthIncome: monthIncome,
               monthExpense: monthExpense,
-            ),
-            const SizedBox(height: 14),
-            _ProtectedMapCard(
-              totalBalance: balance.totalBalance,
-              totalProtected: balance.totalProtected,
-              totalWishlist: balance.totalWishlistAllocated,
-              fundCount: protectedFunds.length,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const ProtectedFundsScreen(),
+              onToggleDompet: () => ref
+                  .read(profileProvider.notifier)
+                  .updateProfile(
+                    hideDompetHarian: !(profile?.hideDompetHarian ?? true),
                   ),
-                );
-              },
+              onToggleDana: () => ref
+                  .read(profileProvider.notifier)
+                  .updateProfile(
+                    hideDanaSimpan: !(profile?.hideDanaSimpan ?? true),
+                  ),
             ),
             const SizedBox(height: 20),
             _SectionHeader(
-              title: 'Wishlist Impian',
+              title: 'Wishlist',
               actionLabel: 'Lihat semua',
-              onAction: () => onNavigateTab(2),
+              onAction: () => _openWishlist(context),
             ),
             const SizedBox(height: 10),
             if (wishlists.isEmpty)
               Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: MoneyLogColors.primarySoft,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.star_outline_rounded,
-                          color: MoneyLogColors.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text(
-                              'Belum ada wishlist',
-                              style: TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Tambahkan barang atau impian untuk memotivasi tabunganmu.',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: MoneyLogColors.textSecondary,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => _openWishlist(context),
+                  child: const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        _PurpleIconBox(icon: Icons.star_outline_rounded),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Belum ada wishlist',
+                                style: TextStyle(fontWeight: FontWeight.w600),
                               ),
-                            ),
-                          ],
+                              SizedBox(height: 2),
+                              Text(
+                                'Tambahkan barang atau impian untuk memotivasi tabunganmu.',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: MoneyLogColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: MoneyLogColors.textMuted,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               )
@@ -171,7 +152,7 @@ class HomeScreen extends ConsumerWidget {
                   itemBuilder: (context, idx) {
                     return _WishlistMiniCard(
                       item: wishlists[idx],
-                      onTap: () => onNavigateTab(2),
+                      onTap: () => _openWishlist(context),
                     );
                   },
                 ),
@@ -188,7 +169,7 @@ class HomeScreen extends ConsumerWidget {
                 child: Padding(
                   padding: EdgeInsets.all(20),
                   child: Text(
-                    'Belum ada transaksi. Ketuk tombol + di kanan bawah untuk mulai mencatat.',
+                    'Belum ada transaksi. Ketuk tombol + di tengah bawah untuk mulai mencatat.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: MoneyLogColors.textSecondary,
@@ -227,21 +208,50 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _BalanceHeroCard extends StatelessWidget {
-  const _BalanceHeroCard({
-    required this.balance,
-    required this.monthIncome,
-    required this.monthExpense,
-  });
+class _PurpleIconBox extends StatelessWidget {
+  const _PurpleIconBox({required this.icon, this.size = 42});
 
-  final BalanceSummary balance;
-  final int monthIncome;
-  final int monthExpense;
+  final IconData icon;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    final isWarning = balance.isDippingIntoProtected;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: MoneyLogColors.primarySoft,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, color: MoneyLogColors.primary, size: size * 0.5),
+    );
+  }
+}
 
+/// Kartu saldo: Dompet Harian sebagai angka utama, Dana Simpan di
+/// bawahnya, lalu Total saldo. Keduanya bisa disamarkan (mata).
+class _BalanceHeroCard extends StatelessWidget {
+  const _BalanceHeroCard({
+    required this.balance,
+    required this.hideDompet,
+    required this.hideDana,
+    required this.monthIncome,
+    required this.monthExpense,
+    required this.onToggleDompet,
+    required this.onToggleDana,
+  });
+
+  final BalanceSummary balance;
+  final bool hideDompet;
+  final bool hideDana;
+  final int monthIncome;
+  final int monthExpense;
+  final VoidCallback onToggleDompet;
+  final VoidCallback onToggleDana;
+
+  @override
+  Widget build(BuildContext context) {
+    final hideTotal = hideDompet || hideDana;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -255,53 +265,94 @@ class _BalanceHeroCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Saldo aman dibelanjakan',
-            style: TextStyle(
-              color: Colors.white70,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Dompet Harian',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              _EyeButton(hidden: hideDompet, onTap: onToggleDompet),
+            ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 2),
           Text(
-            Money.format(balance.safeToSpend),
-            style: TextStyle(
-              color: isWarning ? const Color(0xFFFFD580) : Colors.white,
+            Money.formatMasked(balance.dompetHarian, hidden: hideDompet),
+            style: const TextStyle(
+              color: Colors.white,
               fontSize: 30,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.5,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Total saldo: ${Money.format(balance.totalBalance)}',
-            style: const TextStyle(color: Colors.white70, fontSize: 12.5),
-          ),
-          if (isWarning) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: MoneyLogColors.alpha(Colors.amber, 0.22),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.warning_amber_rounded, color: Colors.amber, size: 16),
-                  SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      'Saldo menyentuh dana minimal tabungan / wishlist.',
-                      style: TextStyle(color: Colors.white, fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: MoneyLogColors.alpha(Colors.white, 0.12),
+              borderRadius: BorderRadius.circular(14),
             ),
-          ],
-          const SizedBox(height: 18),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.savings_rounded,
+                      color: Colors.white70,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Dana Simpan',
+                        style: TextStyle(color: Colors.white70, fontSize: 12.5),
+                      ),
+                    ),
+                    Text(
+                      Money.formatMasked(balance.danaSimpan, hidden: hideDana),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    _EyeButton(hidden: hideDana, onTap: onToggleDana),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Divider(color: Colors.white24, height: 1),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Total saldo',
+                        style: TextStyle(color: Colors.white70, fontSize: 12.5),
+                      ),
+                    ),
+                    Text(
+                      Money.formatMasked(
+                        balance.totalBalance,
+                        hidden: hideTotal,
+                      ),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(width: 34),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
@@ -324,6 +375,29 @@ class _BalanceHeroCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _EyeButton extends StatelessWidget {
+  const _EyeButton({required this.hidden, required this.onTap});
+
+  final bool hidden;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: hidden ? 'Tampilkan saldo' : 'Samarkan saldo',
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 34, minHeight: 30),
+      onPressed: onTap,
+      icon: Icon(
+        hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+        color: Colors.white70,
+        size: 20,
       ),
     );
   }
@@ -383,160 +457,6 @@ class _FlowPill extends StatelessWidget {
   }
 }
 
-class _ProtectedMapCard extends StatelessWidget {
-  const _ProtectedMapCard({
-    required this.totalBalance,
-    required this.totalProtected,
-    required this.totalWishlist,
-    required this.fundCount,
-    required this.onTap,
-  });
-
-  final int totalBalance;
-  final int totalProtected;
-  final int totalWishlist;
-  final int fundCount;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final safeTotal = totalBalance <= 0 ? 1 : totalBalance;
-    final pRatio = (totalProtected / safeTotal).clamp(0.0, 1.0);
-    final wRatio = (totalWishlist / safeTotal).clamp(0.0, (1.0 - pRatio));
-
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: MoneyLogColors.primarySoft,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.shield_rounded,
-                      color: MoneyLogColors.primary,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Pemetaan Dana Minimal',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14.5,
-                          ),
-                        ),
-                        Text(
-                          fundCount == 0
-                              ? 'Belum ada pos terkunci — ketuk untuk atur'
-                              : '$fundCount pos tabungan tidak boleh dibelanjakan',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: MoneyLogColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: MoneyLogColors.textMuted,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  height: 10,
-                  child: Row(
-                    children: [
-                      if (pRatio > 0)
-                        Flexible(
-                          flex: (pRatio * 1000).round().clamp(1, 1000),
-                          child: Container(color: MoneyLogColors.primary),
-                        ),
-                      if (wRatio > 0)
-                        Flexible(
-                          flex: (wRatio * 1000).round().clamp(1, 1000),
-                          child: Container(color: const Color(0xFF9C6ADE)),
-                        ),
-                      Flexible(
-                        flex: ((1.0 - pRatio - wRatio) * 1000)
-                            .round()
-                            .clamp(1, 1000),
-                        child: Container(color: MoneyLogColors.incomeSoft),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _LegendDot(
-                    color: MoneyLogColors.primary,
-                    label: 'Terkunci: ${Money.formatCompact(totalProtected)}',
-                  ),
-                  _LegendDot(
-                    color: const Color(0xFF9C6ADE),
-                    label: 'Wishlist: ${Money.formatCompact(totalWishlist)}',
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LegendDot extends StatelessWidget {
-  const _LegendDot({required this.color, required this.label});
-
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            color: MoneyLogColors.textSecondary,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({
     required this.title,
@@ -562,10 +482,7 @@ class _SectionHeader extends StatelessWidget {
             ),
           ),
         ),
-        TextButton(
-          onPressed: onAction,
-          child: Text(actionLabel),
-        ),
+        TextButton(onPressed: onAction, child: Text(actionLabel)),
       ],
     );
   }
@@ -579,9 +496,7 @@ class _WishlistMiniCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = MoneyLogColors.fromHex(item.colorHex);
     final pct = (item.progress * 100).round();
-
     return SizedBox(
       width: 210,
       child: Card(
@@ -595,24 +510,15 @@ class _WishlistMiniCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: MoneyLogColors.alpha(color, 0.14),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        MoneyLogIcons.fromKey(item.iconKey),
-                        color: color,
-                        size: 18,
-                      ),
+                    _PurpleIconBox(
+                      icon: MoneyLogIcons.fromKey(item.iconKey),
+                      size: 34,
                     ),
                     const Spacer(),
                     Text(
                       '$pct%',
-                      style: TextStyle(
-                        color: color,
+                      style: const TextStyle(
+                        color: MoneyLogColors.primary,
                         fontWeight: FontWeight.w700,
                         fontSize: 12.5,
                       ),
@@ -644,7 +550,9 @@ class _WishlistMiniCard extends StatelessWidget {
                     value: item.progress,
                     minHeight: 6,
                     backgroundColor: MoneyLogColors.primarySoft,
-                    valueColor: AlwaysStoppedAnimation<Color>(color),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      MoneyLogColors.primary,
+                    ),
                   ),
                 ),
               ],
@@ -670,33 +578,22 @@ class _RecentTxTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isIncome = tx.type == TransactionType.income;
-    final catColor = MoneyLogColors.fromHex(
-      category?.colorHex ?? (isIncome ? '#2E7D5B' : '#280155'),
-    );
-
+    final subtitle = [
+      Money.formatTanggalSingkat(Money.parseIsoDate(tx.date)),
+      if (tx.wallet == WalletType.savings) 'Dana Simpan',
+      if (tx.note.isNotEmpty) tx.note,
+    ].join(' • ');
     return ListTile(
       onTap: onTap,
-      leading: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: MoneyLogColors.alpha(catColor, 0.14),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(
-          MoneyLogIcons.fromKey(category?.iconKey ?? 'more'),
-          color: catColor,
-          size: 21,
-        ),
+      leading: _PurpleIconBox(
+        icon: MoneyLogIcons.fromKey(category?.iconKey ?? 'more'),
       ),
       title: Text(
         category?.name ?? 'Kategori lama',
         style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       ),
       subtitle: Text(
-        tx.note.isNotEmpty
-            ? '${Money.formatTanggalSingkat(Money.parseIsoDate(tx.date))} • ${tx.note}'
-            : Money.formatTanggalSingkat(Money.parseIsoDate(tx.date)),
+        subtitle,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(

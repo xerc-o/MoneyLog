@@ -1,28 +1,31 @@
-import '../models/protected_fund_model.dart';
 import '../models/transaction_model.dart';
 import '../models/wishlist_model.dart';
 import 'enums.dart';
 import 'money.dart';
 
+/// Saldo dua kantong: Dana Simpan + Dompet Harian = Total saldo.
+/// Setoran wishlist diambil dari Dana Simpan, jadi mengurangi total.
 class BalanceSummary {
   const BalanceSummary({
-    required this.openingBalance,
+    required this.danaSimpan,
+    required this.dompetHarian,
     required this.totalIncome,
     required this.totalExpense,
-    required this.totalProtected,
     required this.totalWishlistAllocated,
   });
 
-  final int openingBalance;
+  final int danaSimpan;
+  final int dompetHarian;
   final int totalIncome;
   final int totalExpense;
-  final int totalProtected;
+
+  /// Total setoran wishlist (sudah terpotong dari Dana Simpan).
   final int totalWishlistAllocated;
 
-  int get totalBalance => openingBalance + totalIncome - totalExpense;
-  int get totalReserved => totalProtected + totalWishlistAllocated;
-  int get safeToSpend => totalBalance - totalReserved;
-  bool get isDippingIntoProtected => totalBalance < totalReserved;
+  int get totalBalance => danaSimpan + dompetHarian;
+
+  int balanceOf(WalletType wallet) =>
+      wallet == WalletType.savings ? danaSimpan : dompetHarian;
 }
 
 class DateRangeValue {
@@ -46,8 +49,11 @@ class DateRangeValue {
 
   DateRangeValue previousPeriod() {
     final days = dayCount;
-    final prevEnd = DateTime(start.year, start.month, start.day)
-        .subtract(const Duration(days: 1));
+    final prevEnd = DateTime(
+      start.year,
+      start.month,
+      start.day,
+    ).subtract(const Duration(days: 1));
     final prevStart = prevEnd.subtract(Duration(days: days - 1));
     return DateRangeValue(start: prevStart, end: prevEnd);
   }
@@ -138,34 +144,43 @@ class AnalyticsData {
 }
 
 BalanceSummary computeBalanceSummary({
-  required int openingBalance,
+  required int openingDanaSimpan,
+  required int openingDompetHarian,
   required List<TransactionModel> transactions,
-  required List<ProtectedFundModel> protectedFunds,
   required List<WishlistModel> wishlists,
 }) {
   var income = 0;
   var expense = 0;
+  var danaSimpan = openingDanaSimpan;
+  var dompetHarian = openingDompetHarian;
   for (final tx in transactions) {
+    final signed = tx.type == TransactionType.income ? tx.amount : -tx.amount;
     if (tx.type == TransactionType.income) {
       income += tx.amount;
     } else {
       expense += tx.amount;
     }
+    if (tx.wallet == WalletType.savings) {
+      danaSimpan += signed;
+    } else {
+      dompetHarian += signed;
+    }
   }
 
-  final totalProtected = protectedFunds
-      .where((f) => f.isActive)
-      .fold<int>(0, (sum, f) => sum + f.minAmount);
-
-  final totalWishlistAllocated = wishlists
-      .where((w) => !w.isAchieved)
-      .fold<int>(0, (sum, w) => sum + w.savedAmount);
+  // Setor wishlist mengambil dari Dana Simpan (termasuk yang sudah
+  // terwujud: dananya sudah terpakai). Menghapus wishlist aktif
+  // mengembalikan setorannya ke Dana Simpan.
+  final totalWishlistAllocated = wishlists.fold<int>(
+    0,
+    (sum, w) => sum + w.savedAmount,
+  );
+  danaSimpan -= totalWishlistAllocated;
 
   return BalanceSummary(
-    openingBalance: openingBalance,
+    danaSimpan: danaSimpan,
+    dompetHarian: dompetHarian,
     totalIncome: income,
     totalExpense: expense,
-    totalProtected: totalProtected,
     totalWishlistAllocated: totalWishlistAllocated,
   );
 }

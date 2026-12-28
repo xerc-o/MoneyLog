@@ -26,6 +26,20 @@ class MoneyLogIcons {
     'flight': Icons.flight_takeoff_rounded,
     'favorite': Icons.favorite_rounded,
     'more': Icons.more_horiz_rounded,
+    // Pengeluaran mendadak / tak terduga: petir, bukan tanda bahaya.
+    'unexpected': Icons.bolt_rounded,
+    // Pemasukan tak terduga: kilau bintang.
+    'unexpected_income': Icons.auto_awesome_rounded,
+    // Refreshing / main: spa & stik game (tanpa ikon orang/harta).
+    'refreshing': Icons.spa_rounded,
+    'game': Icons.sports_esports_rounded,
+    'coffee': Icons.local_cafe_rounded,
+    'park': Icons.park_rounded,
+    'music': Icons.headphones_rounded,
+    'fitness': Icons.fitness_center_rounded,
+    'pets': Icons.pets_rounded,
+    'work': Icons.work_rounded,
+    'handshake': Icons.handshake_rounded,
   };
 
   static const List<String> categoryKeys = [
@@ -38,10 +52,21 @@ class MoneyLogIcons {
     'home',
     'school',
     'movie',
+    'refreshing',
+    'game',
+    'coffee',
+    'park',
+    'music',
+    'fitness',
+    'pets',
+    'unexpected',
+    'unexpected_income',
     'payments',
     'gift',
     'trending_up',
     'savings',
+    'work',
+    'handshake',
     'more',
   ];
 
@@ -55,16 +80,9 @@ class MoneyLogIcons {
     'school',
     'favorite',
     'savings',
-  ];
-
-  static const List<String> protectedFundKeys = [
-    'shield',
-    'lock',
-    'savings',
-    'medical',
-    'home',
-    'school',
-    'wallet',
+    'game',
+    'refreshing',
+    'park',
   ];
 
   static IconData fromKey(String key) {

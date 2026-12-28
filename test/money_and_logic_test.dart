@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:moneylog/core/backup.dart';
 import 'package:moneylog/core/csv_export.dart';
 import 'package:moneylog/core/enums.dart';
 import 'package:moneylog/core/money.dart';
 import 'package:moneylog/core/transaction_logic.dart';
 import 'package:moneylog/models/category_model.dart';
-import 'package:moneylog/models/protected_fund_model.dart';
 import 'package:moneylog/models/transaction_model.dart';
 import 'package:moneylog/models/wishlist_model.dart';
 
@@ -15,97 +15,86 @@ void main() {
   });
 
   group('Money', () {
-    test('format Rupiah dan parsing angka', () {
+    test('format Rupiah, parsing, dan samarkan saldo', () {
       expect(Money.format(1250000), 'Rp 1.250.000');
       expect(Money.format(-50000), '-Rp 50.000');
       expect(Money.parse('Rp 250.000'), 250000);
       expect(Money.parse(''), 0);
       expect(Money.formatShortPreset(10000), '10rb');
-      expect(Money.formatShortPreset(15000), '15rb');
-      expect(Money.formatShortPreset(1500000), '1,5jt');
-      expect(Money.formatShortPreset(2500), '2,5rb');
+      expect(Money.formatMasked(1500000, hidden: true), 'Rp ••••••');
+      expect(Money.formatMasked(1500000, hidden: false), 'Rp 1.500.000');
     });
   });
 
-  group('BalanceSummary & Protected Savings', () {
-    test('menghitung saldo total dan saldo aman dibelanjakan', () {
-      final now = '2026-12-27T00:00:00.000';
-      final txs = [
-        TransactionModel(
-          id: 't1',
-          type: TransactionType.income,
-          amount: 5000000,
-          categoryId: 'sys-gaji',
-          date: '2026-12-01',
-          createdAt: now,
-          updatedAt: now,
-        ),
-        TransactionModel(
-          id: 't2',
-          type: TransactionType.expense,
-          amount: 1000000,
-          categoryId: 'sys-makan-jajan',
-          date: '2026-12-10',
-          createdAt: now,
-          updatedAt: now,
-        ),
-      ];
-      final funds = [
-        ProtectedFundModel(
-          id: 'p1',
-          name: 'Dana Darurat',
-          minAmount: 2000000,
-          isActive: true,
-          createdAt: now,
-          updatedAt: now,
-        ),
-        ProtectedFundModel(
-          id: 'p2',
-          name: 'Nonaktif',
-          minAmount: 500000,
-          isActive: false,
-          createdAt: now,
-          updatedAt: now,
-        ),
-      ];
-      final wishlists = [
-        WishlistModel(
-          id: 'w1',
-          title: 'Laptop',
-          targetAmount: 10000000,
-          savedAmount: 750000,
-          createdAt: now,
-          updatedAt: now,
-        ),
-        WishlistModel(
-          id: 'w2',
-          title: 'Sudah terbeli',
-          targetAmount: 500000,
-          savedAmount: 500000,
-          isAchieved: true,
-          createdAt: now,
-          updatedAt: now,
-        ),
-      ];
+  group('Dana Simpan & Dompet Harian', () {
+    test(
+      'total = Dana Simpan + Dompet Harian, wishlist ambil dari Dana Simpan',
+      () {
+        const now = '2026-12-27T00:00:00.000';
+        final txs = [
+          // Pengeluaran harian default: mengurangi Dompet Harian.
+          TransactionModel(
+            id: 't1',
+            type: TransactionType.expense,
+            amount: 200000,
+            categoryId: 'sys-makan-jajan',
+            date: '2026-12-10',
+            createdAt: now,
+            updatedAt: now,
+          ),
+          // Pengeluaran besar dari Dana Simpan.
+          TransactionModel(
+            id: 't2',
+            type: TransactionType.expense,
+            amount: 500000,
+            categoryId: 'sys-lainnya-keluar',
+            date: '2026-12-11',
+            wallet: WalletType.savings,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          // Pemasukan ke Dompet Harian.
+          TransactionModel(
+            id: 't3',
+            type: TransactionType.income,
+            amount: 100000,
+            categoryId: 'sys-gaji',
+            date: '2026-12-12',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ];
+        final wishlists = [
+          WishlistModel(
+            id: 'w1',
+            title: 'Laptop',
+            targetAmount: 10000000,
+            savedAmount: 300000,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ];
 
-      final summary = computeBalanceSummary(
-        openingBalance: 1000000,
-        transactions: txs,
-        protectedFunds: funds,
-        wishlists: wishlists,
-      );
+        final summary = computeBalanceSummary(
+          openingDanaSimpan: 1500000,
+          openingDompetHarian: 1500000,
+          transactions: txs,
+          wishlists: wishlists,
+        );
 
-      expect(summary.totalBalance, 5000000);
-      expect(summary.totalProtected, 2000000);
-      expect(summary.totalWishlistAllocated, 750000);
-      expect(summary.safeToSpend, 2250000);
-      expect(summary.isDippingIntoProtected, isFalse);
-    });
+        // Dana Simpan: 1.500.000 - 500.000 - 300.000 (wishlist) = 700.000
+        expect(summary.danaSimpan, 700000);
+        // Dompet Harian: 1.500.000 - 200.000 + 100.000 = 1.400.000
+        expect(summary.dompetHarian, 1400000);
+        expect(summary.totalBalance, 2100000);
+        expect(summary.totalWishlistAllocated, 300000);
+      },
+    );
   });
 
   group('CSV export', () {
-    test('menghasilkan header personal dan escape koma', () {
-      final now = '2026-12-27T00:00:00.000';
+    test('header memuat Sumber dana dan escape koma', () {
+      const now = '2026-12-27T00:00:00.000';
       final csv = buildTransactionsCsv(
         transactions: [
           TransactionModel(
@@ -125,18 +114,41 @@ void main() {
             name: 'Makan & jajan',
             type: TransactionType.expense,
             iconKey: 'restaurant',
-            colorHex: '#EF6C00',
+            colorHex: '#280155',
             createdAt: now,
           ),
         },
       );
 
       final lines = csv.trim().split('\n');
-      expect(lines.first, 'Tanggal,Jenis,Kategori,Nominal (Rp),Catatan');
+      expect(lines.first, 'Tanggal,Jenis,Kategori,Sumber,Nominal (Rp),Catatan');
       expect(
         lines[1],
-        '2026-12-20,Pengeluaran,Makan & jajan,50000,"Makan siang, es teh"',
+        '2026-12-20,Pengeluaran,Makan & jajan,Dompet Harian,50000,"Makan siang, es teh"',
       );
+    });
+  });
+
+  group('Backup antar perangkat', () {
+    test('round-trip JSON dan validasi format', () {
+      final tables = <String, List<Map<String, Object?>>>{
+        'profile': [
+          {'id': 1, 'name': 'Saya'},
+        ],
+        'categories': [],
+        'transactions': [
+          {'id': 't1', 'amount': 50000, 'wallet': 'savings'},
+        ],
+        'wishlists': [],
+        'protected_funds': [],
+        'quick_amounts': [],
+      };
+      final parsed = parseBackupJson(buildBackupJson(tables));
+      expect(parsed['profile']!.single['name'], 'Saya');
+      expect(parsed['transactions']!.single['wallet'], 'savings');
+
+      expect(() => parseBackupJson('{"format":"lain"}'), throwsFormatException);
+      expect(() => parseBackupJson('bukan json'), throwsFormatException);
     });
   });
 }

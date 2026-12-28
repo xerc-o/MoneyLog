@@ -1,7 +1,7 @@
 name: moneylog
-description: Aplikasi pencatat keuangan pribadi offline-first dengan Wishlist dan Pemetaan Dana Minimal Tabungan.
+description: Aplikasi pencatat keuangan pribadi offline-first dengan Wishlist, Dana Simpan & Dompet Harian.
 publish_to: "none"
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -16,6 +16,7 @@ dependencies:
   share_plus: ^10.1.4
   intl: ^0.20.2
   uuid: ^4.5.1
+  file_picker: ^8.3.7
 
 dev_dependencies:
   flutter_test:

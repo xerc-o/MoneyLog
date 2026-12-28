@@ -5,6 +5,7 @@ import '../../core/enums.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../providers/app_providers.dart';
+import 'category_form_sheet.dart';
 
 class CategorySettingsScreen extends ConsumerStatefulWidget {
   const CategorySettingsScreen({super.key});
@@ -21,15 +22,13 @@ class _CategorySettingsScreenState
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(categoriesProvider).valueOrNull ?? [];
-    final active =
-        all.where((c) => c.type == _type && !c.isArchived).toList();
-    final archived =
-        all.where((c) => c.type == _type && c.isArchived).toList();
+    final active = all.where((c) => c.type == _type && !c.isArchived).toList();
+    final archived = all.where((c) => c.type == _type && c.isArchived).toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Kelola kategori')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddDialog(context),
+        onPressed: () => showCategoryFormSheet(context, ref, type: _type),
         backgroundColor: MoneyLogColors.primary,
         foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -63,78 +62,88 @@ class _CategorySettingsScreenState
                     child: Text('Belum ada kategori aktif.'),
                   ),
                 for (var i = 0; i < active.length; i++) ...[
-                  Builder(builder: (context) {
-                    final cat = active[i];
-                    final color = MoneyLogColors.fromHex(cat.colorHex);
-                    return ListTile(
-                      leading: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: MoneyLogColors.alpha(color, 0.14),
-                          borderRadius: BorderRadius.circular(12),
+                  Builder(
+                    builder: (context) {
+                      final cat = active[i];
+                      const color = MoneyLogColors.primary;
+                      return ListTile(
+                        onTap: () => showCategoryFormSheet(
+                          context,
+                          ref,
+                          type: _type,
+                          existing: cat,
                         ),
-                        child: Icon(
-                          MoneyLogIcons.fromKey(cat.iconKey),
-                          color: color,
-                          size: 20,
+                        leading: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: MoneyLogColors.alpha(color, 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            MoneyLogIcons.fromKey(cat.iconKey),
+                            color: color,
+                            size: 20,
+                          ),
                         ),
-                      ),
-                      title: Text(
-                        cat.name,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: cat.isDefault
-                          ? const Text(
-                              'Bawaan',
-                              style: TextStyle(fontSize: 12),
-                            )
-                          : null,
-                      trailing: IconButton(
-                        tooltip: 'Hapus / arsipkan',
-                        icon: const Icon(Icons.delete_outline_rounded),
-                        onPressed: () async {
-                          final ok = await showDialog<bool>(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              title: const Text('Hapus kategori?'),
-                              content: const Text(
-                                'Kategori ini tidak akan muncul lagi saat mencatat. Bila sudah pernah dipakai, ia diarsipkan agar riwayat tetap aman.',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context, false),
-                                  child: const Text('Batal'),
+                        title: Text(
+                          cat.name,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          cat.isDefault
+                              ? 'Bawaan • ketuk untuk ubah'
+                              : 'Ketuk untuk ubah',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Hapus / arsipkan',
+                          icon: const Icon(Icons.delete_outline_rounded),
+                          onPressed: () async {
+                            final ok = await showDialog<bool>(
+                              context: context,
+                              builder: (context) => AlertDialog(
+                                title: const Text('Hapus kategori?'),
+                                content: const Text(
+                                  'Kategori ini tidak akan muncul lagi saat mencatat. Bila sudah pernah dipakai, ia diarsipkan agar riwayat tetap aman.',
                                 ),
-                                FilledButton(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: MoneyLogColors.expense,
-                                    minimumSize: const Size(100, 42),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(context, false),
+                                    child: const Text('Batal'),
                                   ),
-                                  onPressed: () => Navigator.pop(context, true),
-                                  child: const Text('Hapus'),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (ok != true) return;
-                          final isArchived = await ref
-                              .read(categoriesProvider.notifier)
-                              .deleteOrArchive(cat.id);
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                isArchived
-                                    ? 'Kategori diarsipkan. Transaksi lama tetap aman.'
-                                    : 'Kategori dihapus.',
+                                  FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: MoneyLogColors.expense,
+                                      minimumSize: const Size(100, 42),
+                                    ),
+                                    onPressed: () =>
+                                        Navigator.pop(context, true),
+                                    child: const Text('Hapus'),
+                                  ),
+                                ],
                               ),
-                            ),
-                          );
-                        },
-                      ),
-                    );
-                  }),
+                            );
+                            if (ok != true) return;
+                            final isArchived = await ref
+                                .read(categoriesProvider.notifier)
+                                .deleteOrArchive(cat.id);
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  isArchived
+                                      ? 'Kategori diarsipkan. Transaksi lama tetap aman.'
+                                      : 'Kategori dihapus.',
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
                   if (i != active.length - 1) const Divider(indent: 64),
                 ],
               ],
@@ -158,14 +167,16 @@ class _CategorySettingsScreenState
                     ListTile(
                       leading: Icon(
                         MoneyLogIcons.fromKey(archived[i].iconKey),
-                        color: MoneyLogColors.textMuted,
+                        color: MoneyLogColors.primary,
                       ),
                       title: Text(archived[i].name),
                       trailing: TextButton(
                         onPressed: () {
                           ref
                               .read(categoriesProvider.notifier)
-                              .updateCategory(archived[i].copyWith(isArchived: false));
+                              .updateCategory(
+                                archived[i].copyWith(isArchived: false),
+                              );
                         },
                         child: const Text('Aktifkan'),
                       ),
@@ -179,117 +190,5 @@ class _CategorySettingsScreenState
         ],
       ),
     );
-  }
-
-  Future<void> _showAddDialog(BuildContext context) async {
-    final ctrl = TextEditingController();
-    var iconKey = MoneyLogIcons.categoryKeys.first;
-    var colorHex = '#280155';
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetCtx) => StatefulBuilder(
-        builder: (context, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            4,
-            16,
-            MediaQuery.of(context).viewInsets.bottom + 20,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Tambah kategori ${_type.label.toLowerCase()}',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: ctrl,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Nama kategori',
-                    hintText: 'Contoh: Kopi, Bonus, Investasi',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: MoneyLogIcons.categoryKeys.map((k) {
-                    final selected = iconKey == k;
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => setModalState(() => iconKey = k),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? MoneyLogColors.primary
-                              : MoneyLogColors.primaryTint,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(
-                          MoneyLogIcons.fromKey(k),
-                          color: selected ? Colors.white : MoneyLogColors.primary,
-                          size: 20,
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  children: MoneyLogColors.paletteHex.take(8).map((hex) {
-                    final c = MoneyLogColors.fromHex(hex);
-                    final selected = colorHex == hex;
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => setModalState(() => colorHex = hex),
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: c,
-                          shape: BoxShape.circle,
-                          border: selected
-                              ? Border.all(color: Colors.black, width: 2.2)
-                              : null,
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () async {
-                    final name = ctrl.text.trim();
-                    if (name.isEmpty) return;
-                    await ref.read(categoriesProvider.notifier).addCategory(
-                          name: name,
-                          type: _type,
-                          iconKey: iconKey,
-                          colorHex: colorHex,
-                        );
-                    if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                  },
-                  child: const Text('Simpan kategori'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    ctrl.dispose();
   }
 }

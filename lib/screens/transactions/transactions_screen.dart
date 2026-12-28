@@ -52,17 +52,16 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     );
     final grouped = groupTransactionsByDay(filtered);
     final hasFilter =
-        _typeFilter != null || _categoryFilter != null || _searchCtrl.text.isNotEmpty;
+        _typeFilter != null ||
+        _categoryFilter != null ||
+        _searchCtrl.text.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Riwayat'),
         actions: [
           if (hasFilter)
-            TextButton(
-              onPressed: _clearFilters,
-              child: const Text('Reset'),
-            ),
+            TextButton(onPressed: _clearFilters, child: const Text('Reset')),
         ],
       ),
       body: Column(
@@ -140,7 +139,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                             ? 'Tidak ada transaksi yang cocok dengan filter.'
                             : 'Belum ada transaksi. Ketuk tombol + untuk mencatat.',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: MoneyLogColors.textSecondary),
+                        style: const TextStyle(
+                          color: MoneyLogColors.textSecondary,
+                        ),
                       ),
                     ),
                   )
@@ -176,18 +177,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                       final cat = categoryMap[tx.categoryId];
                                       final isIncome =
                                           tx.type == TransactionType.income;
-                                      final color = MoneyLogColors.fromHex(
-                                        cat?.colorHex ??
-                                            (isIncome ? '#2E7D5B' : '#280155'),
-                                      );
+                                      const color = MoneyLogColors.primary;
                                       return ListTile(
                                         onTap: () {
                                           Navigator.of(context).push(
                                             MaterialPageRoute(
                                               builder: (_) =>
                                                   TransactionDetailScreen(
-                                                transactionId: tx.id,
-                                              ),
+                                                    transactionId: tx.id,
+                                                  ),
                                             ),
                                           );
                                         },
@@ -195,8 +193,13 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                           width: 40,
                                           height: 40,
                                           decoration: BoxDecoration(
-                                            color: MoneyLogColors.alpha(color, 0.14),
-                                            borderRadius: BorderRadius.circular(12),
+                                            color: MoneyLogColors.alpha(
+                                              color,
+                                              0.14,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
                                           child: Icon(
                                             MoneyLogIcons.fromKey(
@@ -213,14 +216,23 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                             fontSize: 14,
                                           ),
                                         ),
-                                        subtitle: tx.note.isNotEmpty
+                                        subtitle:
+                                            (tx.note.isNotEmpty ||
+                                                tx.wallet == WalletType.savings)
                                             ? Text(
-                                                tx.note,
+                                                [
+                                                  if (tx.wallet ==
+                                                      WalletType.savings)
+                                                    'Dana Simpan',
+                                                  if (tx.note.isNotEmpty)
+                                                    tx.note,
+                                                ].join(' • '),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
                                                   fontSize: 12,
-                                                  color: MoneyLogColors.textSecondary,
+                                                  color: MoneyLogColors
+                                                      .textSecondary,
                                                 ),
                                               )
                                             : null,
@@ -277,7 +289,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               ListTile(
                 leading: Icon(
                   MoneyLogIcons.fromKey(cat.iconKey),
-                  color: MoneyLogColors.fromHex(cat.colorHex),
+                  color: MoneyLogColors.primary,
                 ),
                 title: Text(cat.name),
                 subtitle: Text(cat.type.label),
