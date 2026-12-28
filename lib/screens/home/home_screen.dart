@@ -110,7 +110,7 @@ class HomeScreen extends ConsumerWidget {
                     padding: EdgeInsets.all(16),
                     child: Row(
                       children: [
-                        _PurpleIconBox(icon: Icons.star_outline_rounded),
+                        _PurpleIconBox(iconKey: 'star'),
                         SizedBox(width: 12),
                         Expanded(
                           child: Column(
