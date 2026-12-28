@@ -88,20 +88,11 @@ Future<String> exportAndShareBackup(DatabaseHelper db) async {
 /// Minta pengguna memilih file backup, kembalikan tabelnya.
 /// `null` bila pengguna membatalkan pilihan file.
 Future<Map<String, List<Map<String, Object?>>>?> pickBackupFile() async {
-  final picked = await FilePicker.platform.pickFiles(
+  final file = await FilePicker.pickFile(
     type: FileType.custom,
     allowedExtensions: ['json'],
-    withData: true,
   );
-  if (picked == null || picked.files.isEmpty) return null;
-  final file = picked.files.single;
-  final String raw;
-  if (file.bytes != null) {
-    raw = utf8.decode(file.bytes!);
-  } else if (file.path != null) {
-    raw = await File(file.path!).readAsString();
-  } else {
-    throw const FormatException('File backup tidak bisa dibaca.');
-  }
+  if (file == null) return null;
+  final raw = utf8.decode(await file.readAsBytes());
   return parseBackupJson(raw);
 }
