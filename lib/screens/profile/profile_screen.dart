@@ -1,12 +1,17 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/csv_export.dart';
+import '../../core/enums.dart';
 import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../providers/app_providers.dart';
 import 'category_settings_screen.dart';
-import 'protected_funds_screen.dart';
 import 'quick_amounts_screen.dart';
 
 /// Laman Profil (menggantikan laman Keluarga pada aplikasi referensi).
@@ -19,8 +24,6 @@ class ProfileScreen extends ConsumerWidget {
     final balance = ref.watch(balanceSummaryProvider);
     final transactions = ref.watch(transactionsProvider).valueOrNull ?? [];
     final categoryMap = ref.watch(categoryMapProvider);
-    final funds = ref.watch(protectedFundsProvider).valueOrNull ?? [];
-    final activeFundCount = funds.where((f) => f.isActive).length;
     final quickCount = (ref.watch(quickAmountsProvider).valueOrNull ?? []).length;
 
     final avatarColor =
@@ -78,44 +81,68 @@ class ProfileScreen extends ConsumerWidget {
               children: [
                 ListTile(
                   leading: _IconBox(
-                    icon: Icons.shield_rounded,
+                    icon: Icons.savings_rounded,
                     color: MoneyLogColors.primary,
                   ),
-                  title: const Text('Pemetaan Dana Minimal'),
+                  title: const Text('Dana Simpan'),
                   subtitle: Text(
-                    activeFundCount == 0
-                        ? 'Atur tabungan wajib yang tidak boleh dibelanjakan'
-                        : '$activeFundCount pos aktif • Terkunci ${Money.format(balance.totalProtected)}',
-                    style: const TextStyle(fontSize: 12.5),
+                    (profile?.maskSavingsBalance ?? true)
+                        ? '••••••'
+                        : Money.format(balance.savingsBalance),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const ProtectedFundsScreen(),
-                      ),
-                    );
-                  },
+                  trailing: IconButton(
+                    tooltip: (profile?.maskSavingsBalance ?? true)
+                        ? 'Tampilkan saldo'
+                        : 'Samarkan saldo',
+                    icon: Icon(
+                      (profile?.maskSavingsBalance ?? true)
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                    ),
+                    onPressed: () => ref.read(profileProvider.notifier).updateProfile(
+                          maskSavingsBalance:
+                              !(profile?.maskSavingsBalance ?? true),
+                        ),
+                  ),
+                  onTap: () =>
+                      _editOpeningBalance(context, ref, WalletType.savings),
                 ),
                 const Divider(indent: 68),
                 ListTile(
                   leading: _IconBox(
                     icon: Icons.account_balance_wallet_rounded,
-                    color: MoneyLogColors.income,
+                    color: MoneyLogColors.primary,
                   ),
-                  title: const Text('Saldo awal'),
+                  title: const Text('Dompet Harian'),
                   subtitle: Text(
-                    Money.format(profile?.openingBalance ?? 0),
-                    style: const TextStyle(fontSize: 12.5),
+                    (profile?.maskDailyBalance ?? true)
+                        ? '••••••'
+                        : Money.format(balance.dailyBalance),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _editOpeningBalance(context, ref),
+                  trailing: IconButton(
+                    tooltip: (profile?.maskDailyBalance ?? true)
+                        ? 'Tampilkan saldo'
+                        : 'Samarkan saldo',
+                    icon: Icon(
+                      (profile?.maskDailyBalance ?? true)
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                    ),
+                    onPressed: () => ref.read(profileProvider.notifier).updateProfile(
+                          maskDailyBalance:
+                              !(profile?.maskDailyBalance ?? true),
+                        ),
+                  ),
+                  onTap: () =>
+                      _editOpeningBalance(context, ref, WalletType.daily),
                 ),
                 const Divider(indent: 68),
                 ListTile(
                   leading: _IconBox(
                     icon: Icons.category_rounded,
-                    color: const Color(0xFF6D4C9F),
+                    color: MoneyLogColors.primary,
                   ),
                   title: const Text('Kelola kategori'),
                   subtitle: const Text(
@@ -135,7 +162,7 @@ class ProfileScreen extends ConsumerWidget {
                 ListTile(
                   leading: _IconBox(
                     icon: Icons.bolt_rounded,
-                    color: const Color(0xFFEF6C00),
+                    color: MoneyLogColors.primary,
                   ),
                   title: const Text('Nominal cepat transaksi'),
                   subtitle: Text(
@@ -163,7 +190,7 @@ class ProfileScreen extends ConsumerWidget {
                 ListTile(
                   leading: _IconBox(
                     icon: Icons.download_rounded,
-                    color: const Color(0xFF00838F),
+                    color: MoneyLogColors.primary,
                   ),
                   title: const Text('Ekspor transaksi (CSV)'),
                   subtitle: Text(
@@ -194,6 +221,31 @@ class ProfileScreen extends ConsumerWidget {
                           }
                         },
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: ExpansionTile(
+              leading: const Icon(
+                Icons.settings_outlined,
+                color: MoneyLogColors.primary,
+              ),
+              title: const Text('Pengaturan lanjutan'),
+              children: [
+                ListTile(
+                  leading: _IconBox(
+                    icon: Icons.swap_horiz_rounded,
+                    color: MoneyLogColors.primary,
+                  ),
+                  title: const Text('Cadangkan / pindahkan data'),
+                  subtitle: const Text(
+                    'Ekspor dan pulihkan semua data di perangkat lain',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _showBackupOptions(context, ref),
+                ),
                 const Divider(indent: 68),
                 ListTile(
                   leading: _IconBox(
@@ -205,7 +257,7 @@ class ProfileScreen extends ConsumerWidget {
                     style: TextStyle(color: MoneyLogColors.expense),
                   ),
                   subtitle: const Text(
-                    'Hapus seluruh transaksi, wishlist, dan pos tabungan',
+                    'Hapus seluruh data MoneyLog dari perangkat ini',
                     style: TextStyle(fontSize: 12.5),
                   ),
                   onTap: () => _confirmReset(context, ref),
@@ -301,24 +353,29 @@ class ProfileScreen extends ConsumerWidget {
     ctrl.dispose();
   }
 
-  Future<void> _editOpeningBalance(BuildContext context, WidgetRef ref) async {
+  Future<void> _editOpeningBalance(
+    BuildContext context,
+    WidgetRef ref,
+    WalletType wallet,
+  ) async {
     final profile = ref.read(profileProvider).valueOrNull;
+    final current = wallet == WalletType.savings
+        ? profile?.openingSavingsBalance ?? 0
+        : profile?.openingDailyBalance ?? 0;
     final ctrl = TextEditingController(
-      text: (profile?.openingBalance ?? 0) > 0
-          ? Money.format(profile!.openingBalance, withSymbol: false)
-          : '',
+      text: current > 0 ? Money.format(current, withSymbol: false) : '',
     );
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Ubah saldo awal'),
+        title: Text('Ubah saldo awal ${wallet.label}'),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           keyboardType: TextInputType.number,
           inputFormatters: [RupiahInputFormatter()],
           decoration: const InputDecoration(
-            labelText: 'Saldo awal',
+            labelText: wallet.label,
             prefixText: 'Rp ',
             helperText: 'Titik mulai saldo, tidak dihitung pemasukan bulan ini.',
           ),
@@ -339,7 +396,14 @@ class ProfileScreen extends ConsumerWidget {
     if (ok == true) {
       await ref
           .read(profileProvider.notifier)
-          .updateProfile(openingBalance: Money.parse(ctrl.text));
+          .updateProfile(
+            openingSavingsBalance: wallet == WalletType.savings
+                ? Money.parse(ctrl.text)
+                : null,
+            openingDailyBalance: wallet == WalletType.daily
+                ? Money.parse(ctrl.text)
+                : null,
+          );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Saldo awal tersimpan.')),
@@ -349,13 +413,141 @@ class ProfileScreen extends ConsumerWidget {
     ctrl.dispose();
   }
 
+  Future<void> _showBackupOptions(BuildContext context, WidgetRef ref) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.ios_share_rounded),
+              title: const Text('Ekspor cadangan JSON'),
+              subtitle: const Text(
+                'Termasuk saldo, kategori, transaksi, dan wishlist',
+              ),
+              onTap: () => Navigator.pop(context, 'export'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.content_paste_go_rounded),
+              title: const Text('Pulihkan dari JSON'),
+              subtitle: const Text('Tempel isi berkas cadangan MoneyLog'),
+              onTap: () => Navigator.pop(context, 'import'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted || choice == null) return;
+    if (choice == 'export') {
+      try {
+        final data = await ref.read(databaseProvider).exportAllData();
+        final dir = await getTemporaryDirectory();
+        final file = File('${dir.path}/moneylog-cadangan.json');
+        await file.writeAsString(
+          const JsonEncoder.withIndent('  ').convert(data),
+          flush: true,
+        );
+        await Share.shareXFiles(
+          [XFile(file.path, mimeType: 'application/json')],
+          text: 'Cadangan data MoneyLog',
+        );
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Gagal mengekspor cadangan: $e')),
+          );
+        }
+      }
+    } else {
+      await _importBackup(context, ref);
+    }
+  }
+
+  Future<void> _importBackup(BuildContext context, WidgetRef ref) async {
+    final controller = TextEditingController();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Pulihkan cadangan'),
+        content: SizedBox(
+          width: 520,
+          child: TextField(
+            controller: controller,
+            minLines: 5,
+            maxLines: 10,
+            decoration: const InputDecoration(
+              hintText: 'Tempel isi berkas moneylog-cadangan.json',
+              alignLabelWithHint: true,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Pulihkan'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true) {
+      controller.dispose();
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ganti semua data?'),
+        content: const Text(
+          'Data yang ada di perangkat ini akan diganti dengan isi cadangan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Ganti data'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      try {
+        final decoded = jsonDecode(controller.text);
+        if (decoded is! Map<String, dynamic>) {
+          throw const FormatException('Berkas bukan cadangan JSON MoneyLog.');
+        }
+        await importAppData(ref, decoded);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Cadangan berhasil dipulihkan.')),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Gagal memulihkan cadangan: $e')),
+          );
+        }
+      }
+    }
+    controller.dispose();
+  }
+
   Future<void> _confirmReset(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Reset semua data?'),
         content: const Text(
-          'Semua transaksi, wishlist, pos dana minimal tabungan, dan kategori kustom akan dihapus permanen dari perangkat ini.',
+          'Semua transaksi, wishlist, saldo, dan kategori kustom akan dihapus permanen dari perangkat ini.',
         ),
         actions: [
           TextButton(
@@ -408,13 +600,13 @@ class _IconBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 40,
-      height: 40,
+      width: 44,
+      height: 44,
       decoration: BoxDecoration(
         color: MoneyLogColors.alpha(color, 0.14),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(icon, color: color, size: 21),
+      child: Icon(icon, color: color, size: 23),
     );
   }
 }

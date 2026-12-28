@@ -5,7 +5,6 @@ import 'package:moneylog/core/enums.dart';
 import 'package:moneylog/core/money.dart';
 import 'package:moneylog/core/transaction_logic.dart';
 import 'package:moneylog/models/category_model.dart';
-import 'package:moneylog/models/protected_fund_model.dart';
 import 'package:moneylog/models/transaction_model.dart';
 import 'package:moneylog/models/wishlist_model.dart';
 
@@ -27,14 +26,15 @@ void main() {
     });
   });
 
-  group('BalanceSummary & Protected Savings', () {
-    test('menghitung saldo total dan saldo aman dibelanjakan', () {
+  group('Ringkasan dua dompet', () {
+    test('memisahkan Dana Simpan, Dompet Harian, dan setoran wishlist', () {
       final now = '2026-12-27T00:00:00.000';
       final txs = [
         TransactionModel(
           id: 't1',
           type: TransactionType.income,
-          amount: 5000000,
+          wallet: WalletType.savings,
+          amount: 1000000,
           categoryId: 'sys-gaji',
           date: '2026-12-01',
           createdAt: now,
@@ -43,27 +43,10 @@ void main() {
         TransactionModel(
           id: 't2',
           type: TransactionType.expense,
-          amount: 1000000,
+          wallet: WalletType.daily,
+          amount: 500000,
           categoryId: 'sys-makan-jajan',
           date: '2026-12-10',
-          createdAt: now,
-          updatedAt: now,
-        ),
-      ];
-      final funds = [
-        ProtectedFundModel(
-          id: 'p1',
-          name: 'Dana Darurat',
-          minAmount: 2000000,
-          isActive: true,
-          createdAt: now,
-          updatedAt: now,
-        ),
-        ProtectedFundModel(
-          id: 'p2',
-          name: 'Nonaktif',
-          minAmount: 500000,
-          isActive: false,
           createdAt: now,
           updatedAt: now,
         ),
@@ -73,7 +56,7 @@ void main() {
           id: 'w1',
           title: 'Laptop',
           targetAmount: 10000000,
-          savedAmount: 750000,
+          savedAmount: 300000,
           createdAt: now,
           updatedAt: now,
         ),
@@ -81,7 +64,7 @@ void main() {
           id: 'w2',
           title: 'Sudah terbeli',
           targetAmount: 500000,
-          savedAmount: 500000,
+          savedAmount: 200000,
           isAchieved: true,
           createdAt: now,
           updatedAt: now,
@@ -89,16 +72,17 @@ void main() {
       ];
 
       final summary = computeBalanceSummary(
-        openingBalance: 1000000,
+        openingSavingsBalance: 1500000,
+        openingDailyBalance: 1500000,
         transactions: txs,
-        protectedFunds: funds,
         wishlists: wishlists,
       );
 
-      expect(summary.totalBalance, 5000000);
-      expect(summary.totalProtected, 2000000);
-      expect(summary.totalWishlistAllocated, 750000);
-      expect(summary.safeToSpend, 2250000);
+      expect(summary.savingsBalance, 2000000);
+      expect(summary.dailyBalance, 1000000);
+      expect(summary.totalBalance, 3000000);
+      expect(summary.totalWishlistAllocated, 500000);
+      expect(summary.safeToSpend, 1000000);
       expect(summary.isDippingIntoProtected, isFalse);
     });
   });

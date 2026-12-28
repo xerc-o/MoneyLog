@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/enums.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
+import '../../models/category_model.dart';
 import '../../providers/app_providers.dart';
 
 class CategorySettingsScreen extends ConsumerStatefulWidget {
@@ -65,19 +66,18 @@ class _CategorySettingsScreenState
                 for (var i = 0; i < active.length; i++) ...[
                   Builder(builder: (context) {
                     final cat = active[i];
-                    final color = MoneyLogColors.fromHex(cat.colorHex);
                     return ListTile(
                       leading: Container(
-                        width: 40,
-                        height: 40,
+                        width: 44,
+                        height: 44,
                         decoration: BoxDecoration(
-                          color: MoneyLogColors.alpha(color, 0.14),
+                          color: MoneyLogColors.primarySoft,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(
                           MoneyLogIcons.fromKey(cat.iconKey),
-                          color: color,
-                          size: 20,
+                          color: MoneyLogColors.primary,
+                          size: 23,
                         ),
                       ),
                       title: Text(
@@ -90,48 +90,62 @@ class _CategorySettingsScreenState
                               style: TextStyle(fontSize: 12),
                             )
                           : null,
-                      trailing: IconButton(
-                        tooltip: 'Hapus / arsipkan',
-                        icon: const Icon(Icons.delete_outline_rounded),
-                        onPressed: () async {
-                          final ok = await showDialog<bool>(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              title: const Text('Hapus kategori?'),
-                              content: const Text(
-                                'Kategori ini tidak akan muncul lagi saat mencatat. Bila sudah pernah dipakai, ia diarsipkan agar riwayat tetap aman.',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context, false),
-                                  child: const Text('Batal'),
-                                ),
-                                FilledButton(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: MoneyLogColors.expense,
-                                    minimumSize: const Size(100, 42),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Ubah kategori',
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () =>
+                                _showAddDialog(context, existing: cat),
+                          ),
+                          IconButton(
+                            tooltip: 'Hapus / arsipkan',
+                            icon: const Icon(Icons.delete_outline_rounded),
+                            onPressed: () async {
+                              final ok = await showDialog<bool>(
+                                context: context,
+                                builder: (context) => AlertDialog(
+                                  title: const Text('Hapus kategori?'),
+                                  content: const Text(
+                                    'Kategori ini tidak akan muncul lagi saat mencatat. Bila sudah pernah dipakai, ia diarsipkan agar riwayat tetap aman.',
                                   ),
-                                  onPressed: () => Navigator.pop(context, true),
-                                  child: const Text('Hapus'),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, false),
+                                      child: const Text('Batal'),
+                                    ),
+                                    FilledButton(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor:
+                                            MoneyLogColors.expense,
+                                        minimumSize: const Size(100, 42),
+                                      ),
+                                      onPressed: () =>
+                                          Navigator.pop(context, true),
+                                      child: const Text('Hapus'),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          );
-                          if (ok != true) return;
-                          final isArchived = await ref
-                              .read(categoriesProvider.notifier)
-                              .deleteOrArchive(cat.id);
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                isArchived
-                                    ? 'Kategori diarsipkan. Transaksi lama tetap aman.'
-                                    : 'Kategori dihapus.',
-                              ),
-                            ),
-                          );
-                        },
+                              );
+                              if (ok != true) return;
+                              final isArchived = await ref
+                                  .read(categoriesProvider.notifier)
+                                  .deleteOrArchive(cat.id);
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    isArchived
+                                        ? 'Kategori diarsipkan. Transaksi lama tetap aman.'
+                                        : 'Kategori dihapus.',
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                       ),
                     );
                   }),
@@ -181,10 +195,13 @@ class _CategorySettingsScreenState
     );
   }
 
-  Future<void> _showAddDialog(BuildContext context) async {
-    final ctrl = TextEditingController();
-    var iconKey = MoneyLogIcons.categoryKeys.first;
-    var colorHex = '#280155';
+  Future<void> _showAddDialog(
+    BuildContext context, {
+    CategoryModel? existing,
+  }) async {
+    final ctrl = TextEditingController(text: existing?.name ?? '');
+    var iconKey = existing?.iconKey ?? MoneyLogIcons.categoryKeys.first;
+    var colorHex = existing?.colorHex ?? '#280155';
 
     await showModalBottomSheet<void>(
       context: context,
@@ -204,7 +221,9 @@ class _CategorySettingsScreenState
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Tambah kategori ${_type.label.toLowerCase()}',
+                  existing == null
+                      ? 'Tambah kategori ${_type.label.toLowerCase()}'
+                      : 'Ubah kategori',
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
@@ -240,7 +259,7 @@ class _CategorySettingsScreenState
                         child: Icon(
                           MoneyLogIcons.fromKey(k),
                           color: selected ? Colors.white : MoneyLogColors.primary,
-                          size: 20,
+                          size: 23,
                         ),
                       ),
                     );
@@ -274,15 +293,27 @@ class _CategorySettingsScreenState
                   onPressed: () async {
                     final name = ctrl.text.trim();
                     if (name.isEmpty) return;
-                    await ref.read(categoriesProvider.notifier).addCategory(
-                          name: name,
-                          type: _type,
-                          iconKey: iconKey,
-                          colorHex: colorHex,
-                        );
+                    if (existing == null) {
+                      await ref.read(categoriesProvider.notifier).addCategory(
+                            name: name,
+                            type: _type,
+                            iconKey: iconKey,
+                            colorHex: colorHex,
+                          );
+                    } else {
+                      await ref.read(categoriesProvider.notifier).updateCategory(
+                            existing.copyWith(
+                              name: name,
+                              iconKey: iconKey,
+                              colorHex: colorHex,
+                            ),
+                          );
+                    }
                     if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                   },
-                  child: const Text('Simpan kategori'),
+                  child: Text(
+                    existing == null ? 'Simpan kategori' : 'Simpan perubahan',
+                  ),
                 ),
               ],
             ),

@@ -110,7 +110,7 @@ class TransactionDetailScreen extends ConsumerWidget {
                     height: 56,
                     decoration: BoxDecoration(
                       color: MoneyLogColors.alpha(
-                        MoneyLogColors.fromHex(cat?.colorHex ?? '#280155'),
+                        MoneyLogColors.primary,
                         0.14,
                       ),
                       borderRadius: BorderRadius.circular(16),
@@ -118,7 +118,7 @@ class TransactionDetailScreen extends ConsumerWidget {
                     child: Icon(
                       MoneyLogIcons.fromKey(cat?.iconKey ?? 'more'),
                       size: 28,
-                      color: MoneyLogColors.fromHex(cat?.colorHex ?? '#280155'),
+                      color: MoneyLogColors.primary,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -147,6 +147,8 @@ class TransactionDetailScreen extends ConsumerWidget {
             child: Column(
               children: [
                 _InfoRow(label: 'Kategori', value: cat?.name ?? 'Kategori lama'),
+                const Divider(),
+                _InfoRow(label: 'Sumber dana', value: tx.wallet.label),
                 const Divider(),
                 _InfoRow(
                   label: 'Tanggal',

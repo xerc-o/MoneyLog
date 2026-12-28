@@ -128,7 +128,7 @@ class ProtectedFundsScreen extends ConsumerWidget {
                     ),
                     SizedBox(height: 4),
                     Text(
-                      'Contoh: Dana Darurat Rp 3.000.000, Tabungan Wajib Rp 1.000.000, atau Dana Pendidikan.',
+                      'Contoh: Rencana belanja besar, tabungan pendidikan, atau kebutuhan mendatang.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: MoneyLogColors.textSecondary,
@@ -235,7 +235,7 @@ class ProtectedFundsScreen extends ConsumerWidget {
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(
                     labelText: 'Nama pos tabungan',
-                    hintText: 'Contoh: Dana Darurat, Tabungan Wajib',
+                    hintText: 'Contoh: Belanja besar, pendidikan, kebutuhan mendatang',
                   ),
                 ),
                 const SizedBox(height: 12),

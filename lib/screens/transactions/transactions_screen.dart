@@ -176,10 +176,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                       final cat = categoryMap[tx.categoryId];
                                       final isIncome =
                                           tx.type == TransactionType.income;
-                                      final color = MoneyLogColors.fromHex(
-                                        cat?.colorHex ??
-                                            (isIncome ? '#2E7D5B' : '#280155'),
-                                      );
+                                      const color = MoneyLogColors.primary;
                                       return ListTile(
                                         onTap: () {
                                           Navigator.of(context).push(
@@ -213,17 +210,17 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                             fontSize: 14,
                                           ),
                                         ),
-                                        subtitle: tx.note.isNotEmpty
-                                            ? Text(
-                                                tx.note,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  color: MoneyLogColors.textSecondary,
-                                                ),
-                                              )
-                                            : null,
+                                        subtitle: Text(
+                                          tx.note.isNotEmpty
+                                              ? '${tx.wallet.label} • ${tx.note}'
+                                              : tx.wallet.label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            color: MoneyLogColors.textSecondary,
+                                          ),
+                                        ),
                                         trailing: Text(
                                           Money.formatSigned(
                                             tx.amount,

@@ -163,7 +163,9 @@ class WishlistScreen extends ConsumerWidget {
           decoration: InputDecoration(
             labelText: 'Nominal',
             prefixText: 'Rp ',
-            helperText: 'Saat ini terkumpul: ${Money.format(item.savedAmount)}',
+            helperText: isAdd
+                ? 'Setoran diambil dari Dana Simpan.'
+                : 'Saldo akan dikembalikan ke Dana Simpan.',
           ),
         ),
         actions: [
@@ -187,9 +189,21 @@ class WishlistScreen extends ConsumerWidget {
     ctrl.dispose();
     if (amount <= 0) return;
 
-    await ref
+    final saved = await ref
         .read(wishlistsProvider.notifier)
         .adjustSavedAmount(item, isAdd ? amount : -amount);
+    if (!saved && context.mounted) {
+      final balance = ref.read(balanceSummaryProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAdd
+                ? 'Dana Simpan tidak mencukupi. Sisa ${Money.format(balance.savingsBalance)}.'
+                : 'Nominal penarikan melebihi dana wishlist.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _confirmDelete(
@@ -202,7 +216,7 @@ class WishlistScreen extends ConsumerWidget {
       builder: (context) => AlertDialog(
         title: const Text('Hapus wishlist?'),
         content: Text(
-          '"${item.title}" akan dihapus. Dana yang sebelumnya dialokasikan ke sini akan kembali masuk hitungan saldo aman.',
+          '"${item.title}" akan dihapus. Sisa dananya akan dikembalikan ke Dana Simpan.',
         ),
         actions: [
           TextButton(
@@ -295,11 +309,15 @@ class WishlistScreen extends ConsumerWidget {
                 const SizedBox(height: 12),
                 TextField(
                   controller: savedCtrl,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [RupiahInputFormatter()],
-                  decoration: const InputDecoration(
-                    labelText: 'Sudah terkumpul (opsional)',
+                  readOnly: true,
+                  decoration: InputDecoration(
+                    labelText: existing == null
+                        ? 'Setoran awal'
+                        : 'Sudah terkumpul',
                     prefixText: 'Rp ',
+                    helperText: existing == null
+                        ? 'Buat target terlebih dahulu, lalu setor dari Dana Simpan.'
+                        : 'Gunakan tombol Setor atau Tarik untuk mengubah jumlah.',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -414,7 +432,6 @@ class WishlistScreen extends ConsumerWidget {
                   onPressed: () async {
                     final title = titleCtrl.text.trim();
                     final target = Money.parse(targetCtrl.text);
-                    final saved = Money.parse(savedCtrl.text);
                     if (title.isEmpty || target <= 0) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
@@ -429,7 +446,7 @@ class WishlistScreen extends ConsumerWidget {
                       await ref.read(wishlistsProvider.notifier).addWishlist(
                             title: title,
                             targetAmount: target,
-                            initialSaved: saved,
+                            initialSaved: 0,
                             priority: priority,
                             targetDate: isoDate,
                             iconKey: iconKey,
@@ -441,7 +458,7 @@ class WishlistScreen extends ConsumerWidget {
                             existing.copyWith(
                               title: title,
                               targetAmount: target,
-                              savedAmount: saved,
+                              savedAmount: existing.savedAmount,
                               priority: priority,
                               targetDate: isoDate,
                               clearTargetDate: isoDate == null,

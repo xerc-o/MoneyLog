@@ -14,15 +14,15 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _nameCtrl = TextEditingController();
-  final _balanceCtrl = TextEditingController();
-  final _minSavingCtrl = TextEditingController();
+  final _savingsCtrl = TextEditingController();
+  final _dailyCtrl = TextEditingController();
   bool _saving = false;
 
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _balanceCtrl.dispose();
-    _minSavingCtrl.dispose();
+    _savingsCtrl.dispose();
+    _dailyCtrl.dispose();
     super.dispose();
   }
 
@@ -31,24 +31,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     setState(() => _saving = true);
 
     final name = _nameCtrl.text.trim().isEmpty ? 'Saya' : _nameCtrl.text.trim();
-    final opening = Money.parse(_balanceCtrl.text);
-    final minSaving = Money.parse(_minSavingCtrl.text);
+    final openingSavings = Money.parse(_savingsCtrl.text);
+    final openingDaily = Money.parse(_dailyCtrl.text);
 
     await ref.read(profileProvider.notifier).updateProfile(
           name: name,
-          openingBalance: opening,
+          openingSavingsBalance: openingSavings,
+          openingDailyBalance: openingDaily,
           onboardingDone: true,
         );
-
-    if (minSaving > 0) {
-      await ref.read(protectedFundsProvider.notifier).addFund(
-            name: 'Tabungan Minimal',
-            minAmount: minSaving,
-            colorHex: '#280155',
-            iconKey: 'shield',
-            note: 'Dana terlindungi yang tidak boleh dibelanjakan.',
-          );
-    }
 
     if (mounted) setState(() => _saving = false);
   }
@@ -90,7 +81,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Catat keuangan pribadi secara lokal di perangkatmu, kunci dana minimal tabungan, dan wujudkan wishlist impian.',
+                'Atur Dana Simpan dan Dompet Harian, catat transaksi, dan wujudkan wishlist impian.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
@@ -106,9 +97,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
               const SizedBox(height: 12),
               const _FeatureBullet(
-                icon: Icons.shield_rounded,
-                title: 'Dana Minimal Terlindungi',
-                subtitle: 'Petakan batas tabungan yang tidak boleh dibelanjakan.',
+                icon: Icons.savings_rounded,
+                title: 'Dua dompet, lebih teratur',
+                subtitle: 'Pisahkan simpanan dan kebutuhan sehari-hari.',
               ),
               const SizedBox(height: 12),
               const _FeatureBullet(
@@ -128,26 +119,26 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
               const SizedBox(height: 14),
               TextField(
-                controller: _balanceCtrl,
+                controller: _savingsCtrl,
                 keyboardType: TextInputType.number,
                 inputFormatters: [RupiahInputFormatter()],
                 decoration: const InputDecoration(
-                  labelText: 'Saldo awal saat ini (opsional)',
+                  labelText: 'Saldo awal Dana Simpan (opsional)',
                   hintText: '0',
                   prefixText: 'Rp ',
-                  helperText: 'Tidak dihitung sebagai pemasukan bulan ini.',
+                  helperText: 'Untuk pengeluaran besar dan kebutuhan non-harian.',
                 ),
               ),
               const SizedBox(height: 14),
               TextField(
-                controller: _minSavingCtrl,
+                controller: _dailyCtrl,
                 keyboardType: TextInputType.number,
                 inputFormatters: [RupiahInputFormatter()],
                 decoration: const InputDecoration(
-                  labelText: 'Dana minimal tabungan (opsional)',
+                  labelText: 'Saldo awal Dompet Harian (opsional)',
                   hintText: '0',
                   prefixText: 'Rp ',
-                  helperText: 'Nanti bisa ditambah/dipetakan lebih detail di menu Profil.',
+                  helperText: 'Untuk makan, jajan, transportasi, dan kebutuhan harian.',
                 ),
               ),
               const SizedBox(height: 28),

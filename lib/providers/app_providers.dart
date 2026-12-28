@@ -24,16 +24,22 @@ class ProfileNotifier extends AsyncNotifier<ProfileModel> {
 
   Future<void> updateProfile({
     String? name,
-    int? openingBalance,
+    int? openingSavingsBalance,
+    int? openingDailyBalance,
     String? avatarColor,
     bool? onboardingDone,
+    bool? maskSavingsBalance,
+    bool? maskDailyBalance,
   }) async {
     final current = state.valueOrNull ?? await ref.read(databaseProvider).getProfile();
     final updated = current.copyWith(
       name: name,
-      openingBalance: openingBalance,
+      openingSavingsBalance: openingSavingsBalance,
+      openingDailyBalance: openingDailyBalance,
       avatarColor: avatarColor,
       onboardingDone: onboardingDone,
+      maskSavingsBalance: maskSavingsBalance,
+      maskDailyBalance: maskDailyBalance,
       updatedAt: DateTime.now().toIso8601String(),
     );
     await ref.read(databaseProvider).saveProfile(updated);
@@ -106,6 +112,7 @@ class TransactionsNotifier extends AsyncNotifier<List<TransactionModel>> {
   Future<TransactionModel> addTransaction({
     required TransactionType type,
     required int amount,
+    WalletType wallet = WalletType.daily,
     required String categoryId,
     required String date,
     String note = '',
@@ -114,6 +121,7 @@ class TransactionsNotifier extends AsyncNotifier<List<TransactionModel>> {
     final tx = TransactionModel(
       id: 'tx-${_uuid.v4()}',
       type: type,
+      wallet: wallet,
       amount: amount,
       categoryId: categoryId,
       date: date,
@@ -164,6 +172,9 @@ class WishlistsNotifier extends AsyncNotifier<List<WishlistModel>> {
     String colorHex = '#280155',
     String note = '',
   }) async {
+    if (initialSaved != 0) {
+      throw ArgumentError('Setoran wishlist harus dilakukan dari Dana Simpan.');
+    }
     final now = DateTime.now().toIso8601String();
     final achieved = initialSaved >= targetAmount;
     final item = WishlistModel(
@@ -191,9 +202,13 @@ class WishlistsNotifier extends AsyncNotifier<List<WishlistModel>> {
     ref.invalidateSelf();
   }
 
-  Future<void> adjustSavedAmount(WishlistModel item, int delta) async {
+  Future<bool> adjustSavedAmount(WishlistModel item, int delta) async {
+    final balance = ref.read(balanceSummaryProvider);
+    if (delta > balance.savingsBalance || -delta > item.savedAmount) {
+      return false;
+    }
     final now = DateTime.now().toIso8601String();
-    final next = (item.savedAmount + delta).clamp(0, 999999999999);
+    final next = item.savedAmount + delta;
     final achieved = next >= item.targetAmount;
     final updated = item.copyWith(
       savedAmount: next,
@@ -204,6 +219,7 @@ class WishlistsNotifier extends AsyncNotifier<List<WishlistModel>> {
     );
     await ref.read(databaseProvider).upsertWishlist(updated);
     ref.invalidateSelf();
+    return true;
   }
 
   Future<void> toggleAchieved(WishlistModel item) async {
@@ -278,14 +294,13 @@ final protectedFundsProvider =
 
 // --- Derived Balance Summary ---
 final balanceSummaryProvider = Provider<BalanceSummary>((ref) {
-  final openingBalance = ref.watch(profileProvider).valueOrNull?.openingBalance ?? 0;
+  final profile = ref.watch(profileProvider).valueOrNull;
   final transactions = ref.watch(transactionsProvider).valueOrNull ?? [];
-  final protectedFunds = ref.watch(protectedFundsProvider).valueOrNull ?? [];
   final wishlists = ref.watch(wishlistsProvider).valueOrNull ?? [];
   return computeBalanceSummary(
-    openingBalance: openingBalance,
+    openingSavingsBalance: profile?.openingSavingsBalance ?? 0,
+    openingDailyBalance: profile?.openingDailyBalance ?? 0,
     transactions: transactions,
-    protectedFunds: protectedFunds,
     wishlists: wishlists,
   );
 });
@@ -362,6 +377,19 @@ final quickAmountsProvider =
 // --- Helper Reset Semua Data ---
 Future<void> resetAllAppData(WidgetRef ref) async {
   await ref.read(databaseProvider).resetAllData();
+  ref.invalidate(profileProvider);
+  ref.invalidate(categoriesProvider);
+  ref.invalidate(transactionsProvider);
+  ref.invalidate(wishlistsProvider);
+  ref.invalidate(protectedFundsProvider);
+  ref.invalidate(quickAmountsProvider);
+}
+
+Future<void> importAppData(
+  WidgetRef ref,
+  Map<String, dynamic> backup,
+) async {
+  await ref.read(databaseProvider).importAllData(backup);
   ref.invalidate(profileProvider);
   ref.invalidate(categoriesProvider);
   ref.invalidate(transactionsProvider);

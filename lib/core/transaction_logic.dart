@@ -1,4 +1,3 @@
-import '../models/protected_fund_model.dart';
 import '../models/transaction_model.dart';
 import '../models/wishlist_model.dart';
 import 'enums.dart';
@@ -6,23 +5,37 @@ import 'money.dart';
 
 class BalanceSummary {
   const BalanceSummary({
-    required this.openingBalance,
+    required this.openingSavingsBalance,
+    required this.openingDailyBalance,
     required this.totalIncome,
     required this.totalExpense,
-    required this.totalProtected,
     required this.totalWishlistAllocated,
+    required this.savingsIncome,
+    required this.savingsExpense,
+    required this.dailyIncome,
+    required this.dailyExpense,
   });
 
-  final int openingBalance;
+  final int openingSavingsBalance;
+  final int openingDailyBalance;
   final int totalIncome;
   final int totalExpense;
-  final int totalProtected;
   final int totalWishlistAllocated;
+  final int savingsIncome;
+  final int savingsExpense;
+  final int dailyIncome;
+  final int dailyExpense;
 
-  int get totalBalance => openingBalance + totalIncome - totalExpense;
-  int get totalReserved => totalProtected + totalWishlistAllocated;
-  int get safeToSpend => totalBalance - totalReserved;
-  bool get isDippingIntoProtected => totalBalance < totalReserved;
+  int get savingsBalance => openingSavingsBalance +
+      savingsIncome -
+      savingsExpense -
+      totalWishlistAllocated;
+  int get dailyBalance => openingDailyBalance + dailyIncome - dailyExpense;
+  int get totalBalance => savingsBalance + dailyBalance;
+  int get totalReserved => totalWishlistAllocated;
+  int get safeToSpend => dailyBalance;
+  int get totalProtected => 0;
+  bool get isDippingIntoProtected => savingsBalance < 0 || dailyBalance < 0;
 }
 
 class DateRangeValue {
@@ -138,35 +151,48 @@ class AnalyticsData {
 }
 
 BalanceSummary computeBalanceSummary({
-  required int openingBalance,
+  required int openingSavingsBalance,
+  required int openingDailyBalance,
   required List<TransactionModel> transactions,
-  required List<ProtectedFundModel> protectedFunds,
   required List<WishlistModel> wishlists,
 }) {
   var income = 0;
   var expense = 0;
+  var savingsIncome = 0;
+  var savingsExpense = 0;
+  var dailyIncome = 0;
+  var dailyExpense = 0;
   for (final tx in transactions) {
     if (tx.type == TransactionType.income) {
       income += tx.amount;
+      if (tx.wallet == WalletType.savings) {
+        savingsIncome += tx.amount;
+      } else {
+        dailyIncome += tx.amount;
+      }
     } else {
       expense += tx.amount;
+      if (tx.wallet == WalletType.savings) {
+        savingsExpense += tx.amount;
+      } else {
+        dailyExpense += tx.amount;
+      }
     }
   }
 
-  final totalProtected = protectedFunds
-      .where((f) => f.isActive)
-      .fold<int>(0, (sum, f) => sum + f.minAmount);
-
-  final totalWishlistAllocated = wishlists
-      .where((w) => !w.isAchieved)
-      .fold<int>(0, (sum, w) => sum + w.savedAmount);
+  final totalWishlistAllocated =
+      wishlists.fold<int>(0, (sum, w) => sum + w.savedAmount);
 
   return BalanceSummary(
-    openingBalance: openingBalance,
+    openingSavingsBalance: openingSavingsBalance,
+    openingDailyBalance: openingDailyBalance,
     totalIncome: income,
     totalExpense: expense,
-    totalProtected: totalProtected,
     totalWishlistAllocated: totalWishlistAllocated,
+    savingsIncome: savingsIncome,
+    savingsExpense: savingsExpense,
+    dailyIncome: dailyIncome,
+    dailyExpense: dailyExpense,
   );
 }
 

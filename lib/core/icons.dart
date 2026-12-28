@@ -25,6 +25,9 @@ class MoneyLogIcons {
     'laptop': Icons.laptop_mac_rounded,
     'flight': Icons.flight_takeoff_rounded,
     'favorite': Icons.favorite_rounded,
+    'unexpected_expense': Icons.warning_amber_rounded,
+    'unexpected_income': Icons.celebration_rounded,
+    'refreshing': Icons.spa_rounded,
     'more': Icons.more_horiz_rounded,
   };
 
@@ -42,6 +45,9 @@ class MoneyLogIcons {
     'gift',
     'trending_up',
     'savings',
+    'unexpected_expense',
+    'unexpected_income',
+    'refreshing',
     'more',
   ];
 
@@ -55,6 +61,7 @@ class MoneyLogIcons {
     'school',
     'favorite',
     'savings',
+    'refreshing',
   ];
 
   static const List<String> protectedFundKeys = [
