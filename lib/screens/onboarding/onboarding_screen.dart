@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/icons.dart';
 import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../providers/app_providers.dart';
@@ -31,9 +32,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     setState(() => _saving = true);
 
     final name = _nameCtrl.text.trim().isEmpty ? 'Saya' : _nameCtrl.text.trim();
-    await ref
-        .read(profileProvider.notifier)
-        .updateProfile(
+    await ref.read(profileProvider.notifier).updateProfile(
           name: name,
           openingDanaSimpan: Money.parse(_danaCtrl.text),
           openingDompetHarian: Money.parse(_dompetCtrl.text),
@@ -91,19 +90,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               const _FeatureBullet(
                 icon: Icons.lock_rounded,
                 title: '100% Lokal & Privat',
-                subtitle: 'Semua data tersimpan di HP ini tanpa perlu akun atau internet.',
+                subtitle:
+                    'Semua data tersimpan di HP ini tanpa perlu akun atau internet.',
               ),
               const SizedBox(height: 12),
               const _FeatureBullet(
-                icon: Icons.savings_rounded,
+                iconWidget: ChickenBankIcon(
+                  color: MoneyLogColors.primary,
+                  size: 22,
+                ),
                 title: 'Dana Simpan & Dompet Harian',
-                subtitle: 'Dua kantong saldo: simpanan untuk pengeluaran besar, dompet untuk kebutuhan harian.',
+                subtitle:
+                    'Dua kantong saldo: simpanan untuk pengeluaran besar, dompet untuk kebutuhan harian.',
               ),
               const SizedBox(height: 12),
               const _FeatureBullet(
                 icon: Icons.star_rounded,
                 title: 'Wishlist Motivasi Menabung',
-                subtitle: 'Pantau progres barang atau impian yang ingin kamu wujudkan.',
+                subtitle:
+                    'Pantau progres barang atau impian yang ingin kamu wujudkan.',
               ),
               const SizedBox(height: 28),
               TextField(
@@ -164,12 +169,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
 class _FeatureBullet extends StatelessWidget {
   const _FeatureBullet({
-    required this.icon,
+    this.icon,
+    this.iconWidget,
     required this.title,
     required this.subtitle,
   });
 
-  final IconData icon;
+  final IconData? icon;
+  final Widget? iconWidget;
   final String title;
   final String subtitle;
 
@@ -193,7 +200,10 @@ class _FeatureBullet extends StatelessWidget {
               color: MoneyLogColors.primarySoft,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: MoneyLogColors.primary, size: 22),
+            child: Center(
+              child: iconWidget ??
+                  Icon(icon, color: MoneyLogColors.primary, size: 22),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(

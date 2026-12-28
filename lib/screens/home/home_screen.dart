@@ -85,16 +85,14 @@ class HomeScreen extends ConsumerWidget {
               hideDana: profile?.hideDanaSimpan ?? true,
               monthIncome: monthIncome,
               monthExpense: monthExpense,
-              onToggleDompet: () => ref
-                  .read(profileProvider.notifier)
-                  .updateProfile(
-                    hideDompetHarian: !(profile?.hideDompetHarian ?? true),
-                  ),
-              onToggleDana: () => ref
-                  .read(profileProvider.notifier)
-                  .updateProfile(
-                    hideDanaSimpan: !(profile?.hideDanaSimpan ?? true),
-                  ),
+              onToggleDompet: () =>
+                  ref.read(profileProvider.notifier).updateProfile(
+                        hideDompetHarian: !(profile?.hideDompetHarian ?? true),
+                      ),
+              onToggleDana: () =>
+                  ref.read(profileProvider.notifier).updateProfile(
+                        hideDanaSimpan: !(profile?.hideDanaSimpan ?? true),
+                      ),
             ),
             const SizedBox(height: 20),
             _SectionHeader(
@@ -209,9 +207,9 @@ class HomeScreen extends ConsumerWidget {
 }
 
 class _PurpleIconBox extends StatelessWidget {
-  const _PurpleIconBox({required this.icon, this.size = 42});
+  const _PurpleIconBox({required this.iconKey, this.size = 42});
 
-  final IconData icon;
+  final String iconKey;
   final double size;
 
   @override
@@ -223,7 +221,13 @@ class _PurpleIconBox extends StatelessWidget {
         color: MoneyLogColors.primarySoft,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(icon, color: MoneyLogColors.primary, size: size * 0.5),
+      child: Center(
+        child: MoneyLogIcons.widget(
+          iconKey,
+          color: MoneyLogColors.primary,
+          size: size * 0.5,
+        ),
+      ),
     );
   }
 }
@@ -301,11 +305,7 @@ class _BalanceHeroCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(
-                      Icons.savings_rounded,
-                      color: Colors.white70,
-                      size: 18,
-                    ),
+                    const ChickenBankIcon(color: Colors.white70, size: 18),
                     const SizedBox(width: 8),
                     const Expanded(
                       child: Text(
@@ -511,7 +511,7 @@ class _WishlistMiniCard extends StatelessWidget {
                 Row(
                   children: [
                     _PurpleIconBox(
-                      icon: MoneyLogIcons.fromKey(item.iconKey),
+                      iconKey: item.iconKey,
                       size: 34,
                     ),
                     const Spacer(),
@@ -586,7 +586,7 @@ class _RecentTxTile extends StatelessWidget {
     return ListTile(
       onTap: onTap,
       leading: _PurpleIconBox(
-        icon: MoneyLogIcons.fromKey(category?.iconKey ?? 'more'),
+        iconKey: category?.iconKey ?? 'more',
       ),
       title: Text(
         category?.name ?? 'Kategori lama',

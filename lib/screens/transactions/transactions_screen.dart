@@ -51,8 +51,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       categoryNames: categoryNames,
     );
     final grouped = groupTransactionsByDay(filtered);
-    final hasFilter =
-        _typeFilter != null ||
+    final hasFilter = _typeFilter != null ||
         _categoryFilter != null ||
         _searchCtrl.text.isNotEmpty;
 
@@ -184,8 +183,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                             MaterialPageRoute(
                                               builder: (_) =>
                                                   TransactionDetailScreen(
-                                                    transactionId: tx.id,
-                                                  ),
+                                                transactionId: tx.id,
+                                              ),
                                             ),
                                           );
                                         },
@@ -201,10 +200,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                               12,
                                             ),
                                           ),
-                                          child: Icon(
-                                            MoneyLogIcons.fromKey(
-                                              cat?.iconKey ?? 'more',
-                                            ),
+                                          child: MoneyLogIcons.widget(
+                                            cat?.iconKey ?? 'more',
                                             color: color,
                                             size: 20,
                                           ),
@@ -216,8 +213,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                             fontSize: 14,
                                           ),
                                         ),
-                                        subtitle:
-                                            (tx.note.isNotEmpty ||
+                                        subtitle: (tx.note.isNotEmpty ||
                                                 tx.wallet == WalletType.savings)
                                             ? Text(
                                                 [
@@ -287,8 +283,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             ),
             for (final cat in options)
               ListTile(
-                leading: Icon(
-                  MoneyLogIcons.fromKey(cat.iconKey),
+                leading: MoneyLogIcons.widget(
+                  cat.iconKey,
                   color: MoneyLogColors.primary,
                 ),
                 title: Text(cat.name),

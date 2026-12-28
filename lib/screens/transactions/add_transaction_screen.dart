@@ -207,9 +207,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       );
       await ref.read(transactionsProvider.notifier).updateTransaction(updated);
     } else {
-      await ref
-          .read(transactionsProvider.notifier)
-          .addTransaction(
+      await ref.read(transactionsProvider.notifier).addTransaction(
             type: _type,
             amount: amount,
             categoryId: _selectedCategoryId!,
@@ -287,7 +285,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               ButtonSegment(
                 value: WalletType.savings,
                 label: Text('Dana Simpan'),
-                icon: Icon(Icons.savings_rounded),
+                icon: ChickenBankIcon(size: 18),
               ),
             ],
             selected: {_wallet},
@@ -317,9 +315,17 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                   label: Text(Money.formatShortPreset(preset.amount)),
                   selected: selected,
                   selectedColor: MoneyLogColors.primary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   labelStyle: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                     color: selected ? Colors.white : MoneyLogColors.primary,
                   ),
                   onSelected: (_) {
@@ -341,16 +347,23 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               ActionChip(
                 avatar: const Icon(
                   Icons.tune_rounded,
-                  size: 16,
+                  size: 19,
                   color: MoneyLogColors.primary,
                 ),
                 label: const Text(
                   'Atur',
                   style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                     color: MoneyLogColors.primary,
                   ),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 backgroundColor: MoneyLogColors.primaryTint,
                 onPressed: () {
@@ -378,8 +391,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 final isLainnya = cat.name.trim().toLowerCase() == 'lainnya';
                 return ChoiceChip(
                   selected: selected,
-                  avatar: Icon(
-                    MoneyLogIcons.fromKey(cat.iconKey),
+                  avatar: MoneyLogIcons.widget(
+                    cat.iconKey,
                     size: 18,
                     color: selected ? Colors.white : MoneyLogColors.primary,
                   ),

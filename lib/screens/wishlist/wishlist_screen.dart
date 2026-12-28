@@ -340,8 +340,7 @@ class WishlistScreen extends ConsumerWidget {
                   onTap: () async {
                     final picked = await showDatePicker(
                       context: context,
-                      initialDate:
-                          targetDate ??
+                      initialDate: targetDate ??
                           DateTime.now().add(const Duration(days: 90)),
                       firstDate: DateTime.now(),
                       lastDate: DateTime.now().add(const Duration(days: 3650)),
@@ -392,11 +391,10 @@ class WishlistScreen extends ConsumerWidget {
                               : MoneyLogColors.primaryTint,
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(
-                          MoneyLogIcons.fromKey(k),
-                          color: selected
-                              ? Colors.white
-                              : MoneyLogColors.primary,
+                        child: MoneyLogIcons.widget(
+                          k,
+                          color:
+                              selected ? Colors.white : MoneyLogColors.primary,
                           size: 20,
                         ),
                       ),
@@ -431,9 +429,7 @@ class WishlistScreen extends ConsumerWidget {
                         ? Money.toIsoDate(targetDate!)
                         : null;
                     if (existing == null) {
-                      await ref
-                          .read(wishlistsProvider.notifier)
-                          .addWishlist(
+                      await ref.read(wishlistsProvider.notifier).addWishlist(
                             title: title,
                             targetAmount: target,
                             initialSaved: saved,
@@ -444,9 +440,7 @@ class WishlistScreen extends ConsumerWidget {
                             note: noteCtrl.text.trim(),
                           );
                     } else {
-                      await ref
-                          .read(wishlistsProvider.notifier)
-                          .updateWishlist(
+                      await ref.read(wishlistsProvider.notifier).updateWishlist(
                             existing.copyWith(
                               title: title,
                               targetAmount: target,
@@ -517,12 +511,14 @@ class _WishlistCard extends StatelessWidget {
                     color: MoneyLogColors.alpha(color, 0.14),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(
-                    item.isAchieved
-                        ? Icons.check_circle_rounded
-                        : MoneyLogIcons.fromKey(item.iconKey),
-                    color: color,
-                  ),
+                  child: item.isAchieved
+                      ? Icon(Icons.check_circle_rounded, color: color)
+                      : Center(
+                          child: MoneyLogIcons.widget(
+                            item.iconKey,
+                            color: color,
+                          ),
+                        ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

@@ -78,8 +78,8 @@ Future<CategoryModel?> showCategoryFormSheet(
                             : MoneyLogColors.primaryTint,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(
-                        MoneyLogIcons.fromKey(k),
+                      child: MoneyLogIcons.widget(
+                        k,
                         color: selected ? Colors.white : MoneyLogColors.primary,
                         size: 20,
                       ),
@@ -101,14 +101,13 @@ Future<CategoryModel?> showCategoryFormSheet(
                   }
                   final CategoryModel saved;
                   if (existing == null) {
-                    saved = await ref
-                        .read(categoriesProvider.notifier)
-                        .addCategory(
-                          name: name,
-                          type: type,
-                          iconKey: iconKey,
-                          colorHex: '#280155',
-                        );
+                    saved =
+                        await ref.read(categoriesProvider.notifier).addCategory(
+                              name: name,
+                              type: type,
+                              iconKey: iconKey,
+                              colorHex: '#280155',
+                            );
                   } else {
                     saved = existing.copyWith(
                       name: name,

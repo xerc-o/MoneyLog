@@ -80,8 +80,8 @@ class _CategorySettingsScreenState
                             color: MoneyLogColors.alpha(color, 0.14),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Icon(
-                            MoneyLogIcons.fromKey(cat.iconKey),
+                          child: MoneyLogIcons.widget(
+                            cat.iconKey,
                             color: color,
                             size: 20,
                           ),
@@ -165,16 +165,14 @@ class _CategorySettingsScreenState
                 children: [
                   for (var i = 0; i < archived.length; i++) ...[
                     ListTile(
-                      leading: Icon(
-                        MoneyLogIcons.fromKey(archived[i].iconKey),
+                      leading: MoneyLogIcons.widget(
+                        archived[i].iconKey,
                         color: MoneyLogColors.primary,
                       ),
                       title: Text(archived[i].name),
                       trailing: TextButton(
                         onPressed: () {
-                          ref
-                              .read(categoriesProvider.notifier)
-                              .updateCategory(
+                          ref.read(categoriesProvider.notifier).updateCategory(
                                 archived[i].copyWith(isArchived: false),
                               );
                         },

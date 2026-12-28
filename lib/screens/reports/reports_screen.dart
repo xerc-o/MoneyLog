@@ -186,11 +186,9 @@ class ReportsScreen extends ConsumerWidget {
             Card(
               child: Column(
                 children: [
-                  for (
-                    var i = 0;
-                    i < analytics.monthlySummaries.length;
-                    i++
-                  ) ...[
+                  for (var i = 0;
+                      i < analytics.monthlySummaries.length;
+                      i++) ...[
                     Builder(
                       builder: (context) {
                         final m = analytics.monthlySummaries[i];
@@ -370,9 +368,8 @@ class _CategoryBreakdownCard extends StatelessWidget {
                   final item = items[i];
                   final cat = categoryMap[item.categoryId];
                   const color = MoneyLogColors.primary;
-                  final ratio = grandTotal <= 0
-                      ? 0.0
-                      : (item.total / grandTotal);
+                  final ratio =
+                      grandTotal <= 0 ? 0.0 : (item.total / grandTotal);
                   final pct = (ratio * 100).round();
 
                   return Padding(
@@ -381,8 +378,8 @@ class _CategoryBreakdownCard extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Icon(
-                              MoneyLogIcons.fromKey(cat?.iconKey ?? 'more'),
+                            MoneyLogIcons.widget(
+                              cat?.iconKey ?? 'more',
                               color: color,
                               size: 19,
                             ),

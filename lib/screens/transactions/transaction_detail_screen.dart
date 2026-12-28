@@ -114,8 +114,8 @@ class TransactionDetailScreen extends ConsumerWidget {
                       color: MoneyLogColors.alpha(MoneyLogColors.primary, 0.14),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: Icon(
-                      MoneyLogIcons.fromKey(cat?.iconKey ?? 'more'),
+                    child: MoneyLogIcons.widget(
+                      cat?.iconKey ?? 'more',
                       size: 28,
                       color: MoneyLogColors.primary,
                     ),
