@@ -21,7 +21,7 @@ class DatabaseHelper {
     final fullPath = p.join(dbPath, 'moneylog.db');
     _db = await openDatabase(
       fullPath,
-      version: 2,
+      version: 3,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -36,6 +36,32 @@ class DatabaseHelper {
           _seedDefaultQuickAmounts(batch);
           await batch.commit(noResult: true);
         }
+        if (oldVersion < 3) {
+          await db.execute(
+            'ALTER TABLE profile ADD COLUMN opening_savings_balance INTEGER NOT NULL DEFAULT 0',
+          );
+          await db.execute(
+            'ALTER TABLE profile ADD COLUMN opening_daily_balance INTEGER NOT NULL DEFAULT 0',
+          );
+          await db.execute(
+            'ALTER TABLE profile ADD COLUMN mask_savings_balance INTEGER NOT NULL DEFAULT 1',
+          );
+          await db.execute(
+            'ALTER TABLE profile ADD COLUMN mask_daily_balance INTEGER NOT NULL DEFAULT 1',
+          );
+          await db.execute('''
+            UPDATE profile
+            SET opening_savings_balance = (
+              SELECT COALESCE(SUM(saved_amount), 0) FROM wishlists
+            ),
+            opening_daily_balance = opening_balance - (
+              SELECT COALESCE(SUM(saved_amount), 0) FROM wishlists
+            )
+          ''');
+          await db.execute(
+            "ALTER TABLE transactions ADD COLUMN wallet TEXT NOT NULL DEFAULT 'daily'",
+          );
+        }
       },
     );
     return _db!;
@@ -47,8 +73,12 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY CHECK (id = 1),
         name TEXT NOT NULL,
         opening_balance INTEGER NOT NULL DEFAULT 0,
+        opening_savings_balance INTEGER NOT NULL DEFAULT 0,
+        opening_daily_balance INTEGER NOT NULL DEFAULT 0,
         avatar_color TEXT NOT NULL DEFAULT '#280155',
         onboarding_done INTEGER NOT NULL DEFAULT 0,
+        mask_savings_balance INTEGER NOT NULL DEFAULT 1,
+        mask_daily_balance INTEGER NOT NULL DEFAULT 1,
         updated_at TEXT NOT NULL
       )
     ''');
@@ -71,6 +101,7 @@ class DatabaseHelper {
       CREATE TABLE transactions (
         id TEXT PRIMARY KEY,
         type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+        wallet TEXT NOT NULL DEFAULT 'daily' CHECK (wallet IN ('savings', 'daily')),
         amount INTEGER NOT NULL CHECK (amount > 0),
         category_id TEXT NOT NULL,
         date TEXT NOT NULL,
@@ -156,7 +187,8 @@ class DatabaseHelper {
       'profile',
       ProfileModel(
         name: 'Saya',
-        openingBalance: 0,
+        openingSavingsBalance: 0,
+        openingDailyBalance: 0,
         avatarColor: '#280155',
         onboardingDone: false,
         updatedAt: now,
@@ -180,7 +212,8 @@ class DatabaseHelper {
     if (rows.isEmpty) {
       final fallback = ProfileModel(
         name: 'Saya',
-        openingBalance: 0,
+        openingSavingsBalance: 0,
+        openingDailyBalance: 0,
         avatarColor: '#280155',
         onboardingDone: false,
         updatedAt: DateTime.now().toIso8601String(),
@@ -361,5 +394,93 @@ class DatabaseHelper {
       await txn.delete('profile');
     });
     await _seedInitialData(db);
+  }
+
+  Future<Map<String, Object?>> exportAllData() async {
+    final db = await database;
+    Future<List<Map<String, Object?>>> rows(String table) async =>
+        (await db.query(table)).map((row) => Map<String, Object?>.from(row)).toList();
+    final profileRows = await rows('profile');
+    return {
+      'format': 'moneylog-backup',
+      'version': 1,
+      'profile': profileRows.isEmpty ? null : profileRows.first,
+      'categories': await rows('categories'),
+      'transactions': await rows('transactions'),
+      'wishlists': await rows('wishlists'),
+      'protected_funds': await rows('protected_funds'),
+      'quick_amounts': await rows('quick_amounts'),
+    };
+  }
+
+  Future<void> importAllData(Map<String, dynamic> backup) async {
+    if (backup['format'] != 'moneylog-backup' || backup['version'] != 1) {
+      throw const FormatException('Format cadangan MoneyLog tidak dikenal.');
+    }
+    final profileData = backup['profile'];
+    if (profileData is! Map) {
+      throw const FormatException('Data profil tidak ditemukan.');
+    }
+    final profile = ProfileModel.fromMap(Map<String, Object?>.from(profileData));
+
+    List<Map<String, Object?>> checkedRows(String key) {
+      final value = backup[key];
+      if (value is! List) {
+        throw FormatException('Bagian "$key" tidak valid.');
+      }
+      return value.map((row) {
+        if (row is! Map) {
+          throw FormatException('Baris dalam "$key" tidak valid.');
+        }
+        return Map<String, Object?>.from(row);
+      }).toList();
+    }
+
+    final categories = checkedRows('categories');
+    final transactions = checkedRows('transactions');
+    final wishlists = checkedRows('wishlists');
+    final protectedFunds = checkedRows('protected_funds');
+    final quickAmounts = checkedRows('quick_amounts');
+    for (final row in categories) {
+      CategoryModel.fromMap(row);
+    }
+    for (final row in transactions) {
+      TransactionModel.fromMap(row);
+    }
+    for (final row in wishlists) {
+      WishlistModel.fromMap(row);
+    }
+    for (final row in protectedFunds) {
+      ProtectedFundModel.fromMap(row);
+    }
+    for (final row in quickAmounts) {
+      QuickAmountModel.fromMap(row);
+    }
+
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('transactions');
+      await txn.delete('wishlists');
+      await txn.delete('protected_funds');
+      await txn.delete('quick_amounts');
+      await txn.delete('categories');
+      await txn.delete('profile');
+      await txn.insert('profile', profile.toMap());
+      for (final row in categories) {
+        await txn.insert('categories', row);
+      }
+      for (final row in transactions) {
+        await txn.insert('transactions', row);
+      }
+      for (final row in wishlists) {
+        await txn.insert('wishlists', row);
+      }
+      for (final row in protectedFunds) {
+        await txn.insert('protected_funds', row);
+      }
+      for (final row in quickAmounts) {
+        await txn.insert('quick_amounts', row);
+      }
+    });
   }
 }

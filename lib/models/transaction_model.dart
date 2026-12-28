@@ -4,6 +4,7 @@ class TransactionModel {
   const TransactionModel({
     required this.id,
     required this.type,
+    this.wallet = WalletType.daily,
     required this.amount,
     required this.categoryId,
     required this.date,
@@ -14,6 +15,7 @@ class TransactionModel {
 
   final String id;
   final TransactionType type;
+  final WalletType wallet;
   final int amount;
   final String categoryId;
   final String date; // ISO-8601 yyyy-MM-dd
@@ -23,6 +25,7 @@ class TransactionModel {
 
   TransactionModel copyWith({
     TransactionType? type,
+    WalletType? wallet,
     int? amount,
     String? categoryId,
     String? date,
@@ -32,6 +35,7 @@ class TransactionModel {
     return TransactionModel(
       id: id,
       type: type ?? this.type,
+      wallet: wallet ?? this.wallet,
       amount: amount ?? this.amount,
       categoryId: categoryId ?? this.categoryId,
       date: date ?? this.date,
@@ -44,6 +48,7 @@ class TransactionModel {
   Map<String, Object?> toMap() => {
         'id': id,
         'type': type.dbValue,
+        'wallet': wallet.dbValue,
         'amount': amount,
         'category_id': categoryId,
         'date': date,
@@ -56,6 +61,7 @@ class TransactionModel {
     return TransactionModel(
       id: map['id'] as String,
       type: TransactionType.fromDb(map['type'] as String),
+      wallet: WalletType.fromDb((map['wallet'] as String?) ?? 'daily'),
       amount: map['amount'] as int,
       categoryId: map['category_id'] as String,
       date: map['date'] as String,

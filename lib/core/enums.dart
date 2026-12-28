@@ -12,6 +12,19 @@ enum TransactionType {
   static TransactionType fromDb(String value) {
     return value == 'income' ? TransactionType.income : TransactionType.expense;
   }
+
+}
+
+enum WalletType {
+  savings('savings', 'Dana Simpan'),
+  daily('daily', 'Dompet Harian');
+
+  const WalletType(this.dbValue, this.label);
+  final String dbValue;
+  final String label;
+
+  static WalletType fromDb(String value) =>
+      value == 'savings' ? WalletType.savings : WalletType.daily;
 }
 
 enum TimeRangeOption {

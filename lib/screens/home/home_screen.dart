@@ -10,8 +10,8 @@ import '../../models/category_model.dart';
 import '../../models/transaction_model.dart';
 import '../../models/wishlist_model.dart';
 import '../../providers/app_providers.dart';
-import '../profile/protected_funds_screen.dart';
 import '../transactions/transaction_detail_screen.dart';
+import '../wishlist/wishlist_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key, required this.onNavigateTab});
@@ -26,9 +26,6 @@ class HomeScreen extends ConsumerWidget {
     final categoryMap = ref.watch(categoryMapProvider);
     final wishlists = (ref.watch(wishlistsProvider).valueOrNull ?? [])
         .where((w) => !w.isAchieved)
-        .toList();
-    final protectedFunds = (ref.watch(protectedFundsProvider).valueOrNull ?? [])
-        .where((f) => f.isActive)
         .toList();
 
     final thisMonth = DateRangeValue.forOption(TimeRangeOption.thisMonth);
@@ -55,12 +52,12 @@ class HomeScreen extends ConsumerWidget {
           children: [
             Text(
               'Halo, ${profile?.name ?? 'Saya'}',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
             ),
             Text(
               Money.formatBulanTahun(DateTime.now()),
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w500,
                 color: MoneyLogColors.textSecondary,
               ),
@@ -69,14 +66,12 @@ class HomeScreen extends ConsumerWidget {
         ),
         actions: [
           IconButton(
-            tooltip: 'Dana Minimal Tabungan',
+            tooltip: 'Profil',
             onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ProtectedFundsScreen()),
-              );
+              onNavigateTab(3);
             },
             icon: const Icon(
-              Icons.shield_outlined,
+              Icons.person_outline_rounded,
               color: MoneyLogColors.primary,
             ),
           ),
@@ -95,28 +90,34 @@ class HomeScreen extends ConsumerWidget {
           children: [
             _BalanceHeroCard(
               balance: balance,
+              maskBalance: profile?.maskDailyBalance ?? true,
+              maskTotal: (profile?.maskDailyBalance ?? true) ||
+                  (profile?.maskSavingsBalance ?? true),
+              onToggleMask: () => ref
+                  .read(profileProvider.notifier)
+                  .updateProfile(maskDailyBalance: !(profile?.maskDailyBalance ?? true)),
               monthIncome: monthIncome,
               monthExpense: monthExpense,
             ),
             const SizedBox(height: 14),
-            _ProtectedMapCard(
-              totalBalance: balance.totalBalance,
-              totalProtected: balance.totalProtected,
-              totalWishlist: balance.totalWishlistAllocated,
-              fundCount: protectedFunds.length,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const ProtectedFundsScreen(),
-                  ),
-                );
-              },
+            _WalletBreakdownCard(
+              balance: balance,
+              maskSavings: profile?.maskSavingsBalance ?? true,
+              maskDaily: profile?.maskDailyBalance ?? true,
+              onToggleSavingsMask: () => ref
+                  .read(profileProvider.notifier)
+                  .updateProfile(maskSavingsBalance: !(profile?.maskSavingsBalance ?? true)),
+              onToggleDailyMask: () => ref
+                  .read(profileProvider.notifier)
+                  .updateProfile(maskDailyBalance: !(profile?.maskDailyBalance ?? true)),
             ),
             const SizedBox(height: 20),
             _SectionHeader(
               title: 'Wishlist Impian',
               actionLabel: 'Lihat semua',
-              onAction: () => onNavigateTab(2),
+              onAction: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const WishlistScreen()),
+              ),
             ),
             const SizedBox(height: 10),
             if (wishlists.isEmpty)
@@ -126,8 +127,8 @@ class HomeScreen extends ConsumerWidget {
                   child: Row(
                     children: [
                       Container(
-                        width: 42,
-                        height: 42,
+                        width: 48,
+                        height: 48,
                         decoration: BoxDecoration(
                           color: MoneyLogColors.primarySoft,
                           borderRadius: BorderRadius.circular(12),
@@ -171,7 +172,11 @@ class HomeScreen extends ConsumerWidget {
                   itemBuilder: (context, idx) {
                     return _WishlistMiniCard(
                       item: wishlists[idx],
-                      onTap: () => onNavigateTab(2),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const WishlistScreen(),
+                        ),
+                      ),
                     );
                   },
                 ),
@@ -192,7 +197,7 @@ class HomeScreen extends ConsumerWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: MoneyLogColors.textSecondary,
-                      fontSize: 13.5,
+                      fontSize: 14.5,
                     ),
                   ),
                 ),
@@ -230,18 +235,22 @@ class HomeScreen extends ConsumerWidget {
 class _BalanceHeroCard extends StatelessWidget {
   const _BalanceHeroCard({
     required this.balance,
+    required this.maskBalance,
+    required this.maskTotal,
+    required this.onToggleMask,
     required this.monthIncome,
     required this.monthExpense,
   });
 
   final BalanceSummary balance;
+  final bool maskBalance;
+  final bool maskTotal;
+  final VoidCallback onToggleMask;
   final int monthIncome;
   final int monthExpense;
 
   @override
   Widget build(BuildContext context) {
-    final isWarning = balance.isDippingIntoProtected;
-
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -255,52 +264,44 @@ class _BalanceHeroCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Saldo aman dibelanjakan',
-            style: TextStyle(
-              color: Colors.white70,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Dompet Harian',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: maskBalance ? 'Tampilkan saldo' : 'Samarkan saldo',
+                onPressed: onToggleMask,
+                icon: Icon(
+                  maskBalance ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                  color: Colors.white,
+                  size: 23,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
           Text(
-            Money.format(balance.safeToSpend),
-            style: TextStyle(
-              color: isWarning ? const Color(0xFFFFD580) : Colors.white,
-              fontSize: 30,
+            maskBalance ? '••••••' : Money.format(balance.dailyBalance),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 32,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.5,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Total saldo: ${Money.format(balance.totalBalance)}',
-            style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+            'Total saldo: ${maskTotal ? '••••••' : Money.format(balance.totalBalance)}',
+            style: const TextStyle(color: Colors.white70, fontSize: 14),
           ),
-          if (isWarning) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: MoneyLogColors.alpha(Colors.amber, 0.22),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.warning_amber_rounded, color: Colors.amber, size: 16),
-                  SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      'Saldo menyentuh dana minimal tabungan / wishlist.',
-                      style: TextStyle(color: Colors.white, fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: 18),
           Row(
             children: [
@@ -383,156 +384,108 @@ class _FlowPill extends StatelessWidget {
   }
 }
 
-class _ProtectedMapCard extends StatelessWidget {
-  const _ProtectedMapCard({
-    required this.totalBalance,
-    required this.totalProtected,
-    required this.totalWishlist,
-    required this.fundCount,
-    required this.onTap,
+class _WalletBreakdownCard extends StatelessWidget {
+  const _WalletBreakdownCard({
+    required this.balance,
+    required this.maskSavings,
+    required this.maskDaily,
+    required this.onToggleSavingsMask,
+    required this.onToggleDailyMask,
   });
 
-  final int totalBalance;
-  final int totalProtected;
-  final int totalWishlist;
-  final int fundCount;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final safeTotal = totalBalance <= 0 ? 1 : totalBalance;
-    final pRatio = (totalProtected / safeTotal).clamp(0.0, 1.0);
-    final wRatio = (totalWishlist / safeTotal).clamp(0.0, (1.0 - pRatio));
-
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: MoneyLogColors.primarySoft,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.shield_rounded,
-                      color: MoneyLogColors.primary,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Pemetaan Dana Minimal',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14.5,
-                          ),
-                        ),
-                        Text(
-                          fundCount == 0
-                              ? 'Belum ada pos terkunci — ketuk untuk atur'
-                              : '$fundCount pos tabungan tidak boleh dibelanjakan',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: MoneyLogColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: MoneyLogColors.textMuted,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  height: 10,
-                  child: Row(
-                    children: [
-                      if (pRatio > 0)
-                        Flexible(
-                          flex: (pRatio * 1000).round().clamp(1, 1000),
-                          child: Container(color: MoneyLogColors.primary),
-                        ),
-                      if (wRatio > 0)
-                        Flexible(
-                          flex: (wRatio * 1000).round().clamp(1, 1000),
-                          child: Container(color: const Color(0xFF9C6ADE)),
-                        ),
-                      Flexible(
-                        flex: ((1.0 - pRatio - wRatio) * 1000)
-                            .round()
-                            .clamp(1, 1000),
-                        child: Container(color: MoneyLogColors.incomeSoft),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _LegendDot(
-                    color: MoneyLogColors.primary,
-                    label: 'Terkunci: ${Money.formatCompact(totalProtected)}',
-                  ),
-                  _LegendDot(
-                    color: const Color(0xFF9C6ADE),
-                    label: 'Wishlist: ${Money.formatCompact(totalWishlist)}',
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LegendDot extends StatelessWidget {
-  const _LegendDot({required this.color, required this.label});
-
-  final Color color;
-  final String label;
+  final BalanceSummary balance;
+  final bool maskSavings;
+  final bool maskDaily;
+  final VoidCallback onToggleSavingsMask;
+  final VoidCallback onToggleDailyMask;
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        Expanded(
+          child: _WalletBalanceTile(
+            label: 'Dana Simpan',
+            amount: balance.savingsBalance,
+            hidden: maskSavings,
+            icon: Icons.savings_rounded,
+            onToggle: onToggleSavingsMask,
+          ),
         ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            color: MoneyLogColors.textSecondary,
-            fontWeight: FontWeight.w500,
+        const SizedBox(width: 12),
+        Expanded(
+          child: _WalletBalanceTile(
+            label: 'Dompet Harian',
+            amount: balance.dailyBalance,
+            hidden: maskDaily,
+            icon: Icons.account_balance_wallet_rounded,
+            onToggle: onToggleDailyMask,
           ),
         ),
       ],
+    );
+  }
+}
+
+class _WalletBalanceTile extends StatelessWidget {
+  const _WalletBalanceTile({
+    required this.label,
+    required this.amount,
+    required this.hidden,
+    required this.icon,
+    required this.onToggle,
+  });
+
+  final String label;
+  final int amount;
+  final bool hidden;
+  final IconData icon;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 4, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: MoneyLogColors.primary, size: 22),
+                const Spacer(),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: hidden ? 'Tampilkan saldo' : 'Samarkan saldo',
+                  onPressed: onToggle,
+                  icon: Icon(
+                    hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    size: 20,
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: MoneyLogColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              hidden ? '••••••' : Money.format(amount),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -670,9 +623,7 @@ class _RecentTxTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isIncome = tx.type == TransactionType.income;
-    final catColor = MoneyLogColors.fromHex(
-      category?.colorHex ?? (isIncome ? '#2E7D5B' : '#280155'),
-    );
+    const catColor = MoneyLogColors.primary;
 
     return ListTile(
       onTap: onTap,
@@ -686,21 +637,21 @@ class _RecentTxTile extends StatelessWidget {
         child: Icon(
           MoneyLogIcons.fromKey(category?.iconKey ?? 'more'),
           color: catColor,
-          size: 21,
+          size: 24,
         ),
       ),
       title: Text(
         category?.name ?? 'Kategori lama',
-        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5),
       ),
       subtitle: Text(
         tx.note.isNotEmpty
-            ? '${Money.formatTanggalSingkat(Money.parseIsoDate(tx.date))} • ${tx.note}'
-            : Money.formatTanggalSingkat(Money.parseIsoDate(tx.date)),
+            ? '${tx.wallet.label} • ${Money.formatTanggalSingkat(Money.parseIsoDate(tx.date))} • ${tx.note}'
+            : '${tx.wallet.label} • ${Money.formatTanggalSingkat(Money.parseIsoDate(tx.date))}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(
-          fontSize: 12,
+          fontSize: 13,
           color: MoneyLogColors.textSecondary,
         ),
       ),
