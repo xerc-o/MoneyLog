@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/csv_export.dart';
+import 'balance_adjustment_screen.dart';
+import 'data_transfer.dart';
 import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../providers/app_providers.dart';
@@ -11,13 +12,14 @@ import 'quick_amounts_screen.dart';
 
 /// Laman Profil (menggantikan laman Keluarga pada aplikasi referensi).
 class ProfileScreen extends ConsumerWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.scrollController});
+
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider).valueOrNull;
     final transactions = ref.watch(transactionsProvider).valueOrNull ?? [];
-    final categoryMap = ref.watch(categoryMapProvider);
     final quickCount =
         (ref.watch(quickAmountsProvider).valueOrNull ?? []).length;
 
@@ -29,6 +31,7 @@ class ProfileScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Profil')),
       body: ListView(
+        controller: scrollController,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
           Card(
@@ -89,6 +92,26 @@ class ProfileScreen extends ConsumerWidget {
                 const Divider(indent: 68),
                 ListTile(
                   leading: const _IconBox(
+                    icon: Icons.tune_rounded,
+                    color: MoneyLogColors.primary,
+                  ),
+                  title: const Text('Penyesuaian saldo'),
+                  subtitle: const Text(
+                    'Ubah isi Dompet Harian & Dana Simpan, pindah antar kantong',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const BalanceAdjustmentScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(indent: 68),
+                ListTile(
+                  leading: const _IconBox(
                     icon: Icons.category_rounded,
                     color: MoneyLogColors.primary,
                   ),
@@ -140,34 +163,28 @@ class ProfileScreen extends ConsumerWidget {
                     icon: Icons.download_rounded,
                     color: MoneyLogColors.primary,
                   ),
-                  title: const Text('Ekspor transaksi (CSV)'),
+                  title: const Text('Ekspor data'),
                   subtitle: Text(
-                    '${transactions.length} transaksi tersimpan di perangkat',
+                    'Transaksi saja (CSV) atau semua data (JSON) • '
+                    '${transactions.length} transaksi',
                     style: const TextStyle(fontSize: 12.5),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: transactions.isEmpty
-                      ? null
-                      : () async {
-                          try {
-                            final fileName =
-                                await exportAndShareTransactionsCsv(
-                                  transactions: transactions,
-                                  categoryMap: categoryMap,
-                                );
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('CSV siap dibagikan: $fileName'),
-                              ),
-                            );
-                          } catch (e) {
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Gagal ekspor CSV: $e')),
-                            );
-                          }
-                        },
+                  onTap: () => showExportSheet(context, ref),
+                ),
+                const Divider(indent: 68),
+                ListTile(
+                  leading: const _IconBox(
+                    icon: Icons.upload_rounded,
+                    color: MoneyLogColors.primary,
+                  ),
+                  title: const Text('Impor data'),
+                  subtitle: const Text(
+                    'CSV transaksi atau backup JSON, termasuk dari versi lama',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showImportFlow(context, ref),
                 ),
                 const Divider(indent: 68),
                 ListTile(
@@ -177,7 +194,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                   title: const Text('Pengaturan lanjutan'),
                   subtitle: const Text(
-                    'Backup, pulihkan data antar perangkat, dan reset',
+                    'Penyesuaian, backup/impor, dan reset',
                     style: TextStyle(fontSize: 12.5),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -195,7 +212,7 @@ class ProfileScreen extends ConsumerWidget {
           const SizedBox(height: 22),
           const Center(
             child: Text(
-              'MoneyLog v1.1.0 • Offline-first',
+              'MoneyLog v1.2.0 • Offline-first',
               style: TextStyle(fontSize: 12, color: MoneyLogColors.textMuted),
             ),
           ),
@@ -302,9 +319,7 @@ class ProfileScreen extends ConsumerWidget {
       ),
     );
     if (ok == true) {
-      await ref
-          .read(profileProvider.notifier)
-          .updateProfile(
+      await ref.read(profileProvider.notifier).updateProfile(
             openingDanaSimpan: Money.parse(danaCtrl.text),
             openingDompetHarian: Money.parse(dompetCtrl.text),
           );

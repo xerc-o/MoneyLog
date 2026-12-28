@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/csv_import.dart';
 import '../core/enums.dart';
 import '../core/transaction_logic.dart';
 import '../data/database_helper.dart';
@@ -27,6 +28,8 @@ class ProfileNotifier extends AsyncNotifier<ProfileModel> {
     int? openingDompetHarian,
     bool? hideDanaSimpan,
     bool? hideDompetHarian,
+    WalletType? defaultWallet,
+    TransactionType? defaultTxType,
     String? avatarColor,
     bool? onboardingDone,
   }) async {
@@ -38,6 +41,8 @@ class ProfileNotifier extends AsyncNotifier<ProfileModel> {
       openingDompetHarian: openingDompetHarian,
       hideDanaSimpan: hideDanaSimpan,
       hideDompetHarian: hideDompetHarian,
+      defaultWallet: defaultWallet,
+      defaultTxType: defaultTxType,
       avatarColor: avatarColor,
       onboardingDone: onboardingDone,
       updatedAt: DateTime.now().toIso8601String(),
@@ -88,10 +93,28 @@ class CategoriesNotifier extends AsyncNotifier<List<CategoryModel>> {
     ref.invalidateSelf();
   }
 
+  /// Simpan urutan kategori hasil geser (drag) di Kelola kategori.
+  Future<void> reorderCategories(List<CategoryModel> ordered) async {
+    for (var i = 0; i < ordered.length; i++) {
+      await ref
+          .read(databaseProvider)
+          .upsertCategory(ordered[i].copyWith(sortOrder: i + 1));
+    }
+    ref.invalidateSelf();
+  }
+
+  Future<CategoryModel> duplicateCategory(CategoryModel source) async {
+    return addCategory(
+      name: '${source.name} (salinan)',
+      type: source.type,
+      iconKey: source.iconKey,
+      colorHex: source.colorHex,
+    );
+  }
+
   Future<bool> deleteOrArchive(String id) async {
-    final archived = await ref
-        .read(databaseProvider)
-        .deleteOrArchiveCategory(id);
+    final archived =
+        await ref.read(databaseProvider).deleteOrArchiveCategory(id);
     ref.invalidateSelf();
     return archived;
   }
@@ -99,8 +122,8 @@ class CategoriesNotifier extends AsyncNotifier<List<CategoryModel>> {
 
 final categoriesProvider =
     AsyncNotifierProvider<CategoriesNotifier, List<CategoryModel>>(
-      CategoriesNotifier.new,
-    );
+  CategoriesNotifier.new,
+);
 
 final categoryMapProvider = Provider<Map<String, CategoryModel>>((ref) {
   final list = ref.watch(categoriesProvider).valueOrNull ?? [];
@@ -149,6 +172,92 @@ class TransactionsNotifier extends AsyncNotifier<List<TransactionModel>> {
     ref.invalidateSelf();
   }
 
+  /// Impor baris CSV (termasuk format lama). Kategori yang belum ada
+  /// dibuat otomatis; baris yang persis sama dengan data yang sudah
+  /// ada dilewati agar impor ulang tidak menggandakan transaksi.
+  /// Mengembalikan (ditambahkan, dilewati).
+  Future<(int, int)> importCsvRows(List<CsvTransactionRow> rows) async {
+    final db = ref.read(databaseProvider);
+    final categories = await db.getCategories();
+    final existing = await db.getTransactions();
+
+    String keyOf(
+      String date,
+      TransactionType type,
+      int amount,
+      String categoryId,
+      String note,
+      WalletType wallet,
+    ) =>
+        '$date|${type.dbValue}|$amount|$categoryId|$note|${wallet.dbValue}';
+
+    final seen = <String, int>{};
+    for (final tx in existing) {
+      final k =
+          keyOf(tx.date, tx.type, tx.amount, tx.categoryId, tx.note, tx.wallet);
+      seen[k] = (seen[k] ?? 0) + 1;
+    }
+
+    var added = 0;
+    var skipped = 0;
+    for (final row in rows) {
+      var category = categories
+          .where(
+            (c) =>
+                c.type == row.type &&
+                c.name.trim().toLowerCase() ==
+                    row.categoryName.trim().toLowerCase(),
+          )
+          .firstOrNull;
+      if (category == null) {
+        category = CategoryModel(
+          id: 'cat-${_uuid.v4()}',
+          name: row.categoryName.trim(),
+          type: row.type,
+          iconKey: 'more',
+          colorHex: '#280155',
+          isDefault: false,
+          isArchived: false,
+          sortOrder: 90,
+          createdAt: DateTime.now().toIso8601String(),
+        );
+        await db.upsertCategory(category);
+        categories.add(category);
+      }
+      final k = keyOf(
+        row.date,
+        row.type,
+        row.amount,
+        category.id,
+        row.note,
+        row.wallet,
+      );
+      if ((seen[k] ?? 0) > 0) {
+        seen[k] = seen[k]! - 1;
+        skipped++;
+        continue;
+      }
+      final now = DateTime.now().toIso8601String();
+      await db.upsertTransaction(
+        TransactionModel(
+          id: 'tx-${_uuid.v4()}',
+          type: row.type,
+          amount: row.amount,
+          categoryId: category.id,
+          date: row.date,
+          note: row.note,
+          wallet: row.wallet,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      added++;
+    }
+    ref.invalidateSelf();
+    ref.invalidate(categoriesProvider);
+    return (added, skipped);
+  }
+
   Future<void> deleteTransaction(String id) async {
     await ref.read(databaseProvider).deleteTransaction(id);
     ref.invalidateSelf();
@@ -157,8 +266,8 @@ class TransactionsNotifier extends AsyncNotifier<List<TransactionModel>> {
 
 final transactionsProvider =
     AsyncNotifierProvider<TransactionsNotifier, List<TransactionModel>>(
-      TransactionsNotifier.new,
-    );
+  TransactionsNotifier.new,
+);
 
 // --- Wishlists ---
 class WishlistsNotifier extends AsyncNotifier<List<WishlistModel>> {
@@ -241,8 +350,8 @@ class WishlistsNotifier extends AsyncNotifier<List<WishlistModel>> {
 
 final wishlistsProvider =
     AsyncNotifierProvider<WishlistsNotifier, List<WishlistModel>>(
-      WishlistsNotifier.new,
-    );
+  WishlistsNotifier.new,
+);
 
 // --- Derived Balance Summary ---
 final balanceSummaryProvider = Provider<BalanceSummary>((ref) {
@@ -316,6 +425,16 @@ class QuickAmountsNotifier extends AsyncNotifier<List<QuickAmountModel>> {
     ref.invalidateSelf();
   }
 
+  /// Simpan urutan nominal cepat hasil geser (drag).
+  Future<void> reorderAmounts(List<QuickAmountModel> ordered) async {
+    for (var i = 0; i < ordered.length; i++) {
+      await ref
+          .read(databaseProvider)
+          .upsertQuickAmount(ordered[i].copyWith(sortOrder: i + 1));
+    }
+    ref.invalidateSelf();
+  }
+
   Future<void> resetToDefault() async {
     await ref.read(databaseProvider).resetQuickAmountsToDefault();
     ref.invalidateSelf();
@@ -324,8 +443,8 @@ class QuickAmountsNotifier extends AsyncNotifier<List<QuickAmountModel>> {
 
 final quickAmountsProvider =
     AsyncNotifierProvider<QuickAmountsNotifier, List<QuickAmountModel>>(
-      QuickAmountsNotifier.new,
-    );
+  QuickAmountsNotifier.new,
+);
 
 // --- Helper Reset Semua Data ---
 void invalidateAllAppData(WidgetRef ref) {

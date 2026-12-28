@@ -98,7 +98,7 @@ class MoneyLogIcons {
   }
 }
 
-/// Ikon celengan ayam: ayam dengan koin masuk dari atas punggungnya.
+/// Ikon celengan ayam satu warna, mengikuti gaya ikon lain.
 /// Pengganti celengan babi (Icons.savings) di seluruh aplikasi.
 class ChickenBankIcon extends StatelessWidget {
   const ChickenBankIcon({super.key, this.size = 24, this.color});
@@ -122,126 +122,74 @@ class _ChickenBankPainter extends CustomPainter {
 
   final Color color;
 
-  static const _dark = Color(0xFF1F2937);
-  static const _body = Color(0xFFFDBA3B);
-  static const _orange = Color(0xFFF97316);
-  static const _red = Color(0xFFEF4444);
-  static const _coin = Color(0xFFFDE68A);
-
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 24);
-    final outline = Paint()
-      ..color = _dark
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.55
-      ..strokeJoin = StrokeJoin.round;
-    Paint fill(Color c) => Paint()..color = c;
+    final fill = Paint()..color = color;
+    final detail = Paint()
+      ..color = color.computeLuminance() > 0.6
+          ? const Color(0xFF280155)
+          : Colors.white;
 
-    void text(String value, Offset center, double fontSize) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: value,
-          style: TextStyle(
-            color: _dark,
-            fontSize: fontSize,
-            fontWeight: FontWeight.w800,
-            height: 1,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      painter.paint(
-        canvas,
-        center - Offset(painter.width / 2, painter.height / 2),
-      );
-    }
+    // Ekor dua helai.
+    final tail1 = Path()
+      ..moveTo(6.6, 12.8)
+      ..quadraticBezierTo(3.4, 10.6, 2, 6.4)
+      ..quadraticBezierTo(4.6, 8.6, 7.2, 11.6)
+      ..close();
+    final tail2 = Path()
+      ..moveTo(6.2, 14.6)
+      ..quadraticBezierTo(3.2, 13.6, 1.6, 10.8)
+      ..quadraticBezierTo(4.4, 11.8, 7, 13.2)
+      ..close();
+    canvas.drawPath(tail1, fill);
+    canvas.drawPath(tail2, fill);
 
-    // Satu koin di atas lubang celengan.
-    canvas.drawCircle(const Offset(8.6, 4.2), 2.9, fill(_coin));
-    canvas.drawCircle(const Offset(8.6, 4.2), 2.9, outline);
-    canvas.drawCircle(
-      const Offset(8.6, 4.2),
-      2,
-      Paint()
-        ..color = _dark
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.5,
-    );
-    text('1', const Offset(8.6, 4.35), 2.7);
-
-    // Badan ayam duduk, oranye dengan pita bawah lebih gelap.
+    // Badan.
     final body = Path()
-      ..moveTo(4.6, 11.2)
-      ..quadraticBezierTo(9, 10.2, 14.6, 9.9)
-      ..quadraticBezierTo(19.4, 10.2, 19.6, 14.6)
-      ..quadraticBezierTo(19.7, 19.6, 16.8, 20.9)
-      ..quadraticBezierTo(10, 21.5, 6.6, 20.9)
-      ..quadraticBezierTo(4.4, 20.2, 4.5, 16.5)
-      ..quadraticBezierTo(4.5, 13, 4.6, 11.2)
+      ..moveTo(6.2, 11.4)
+      ..cubicTo(4.8, 15.8, 7.2, 20.4, 11.4, 20.7)
+      ..cubicTo(16.2, 21, 20.5, 18.6, 20.3, 14.4)
+      ..cubicTo(20.1, 11.2, 17.4, 9.6, 14, 9.9)
+      ..cubicTo(10.4, 10.2, 7.4, 10.4, 6.2, 11.4)
       ..close();
-    canvas.drawPath(body, fill(_body));
-    canvas.save();
-    canvas.clipPath(body);
-    final band = Path()
-      ..moveTo(4.4, 18.6)
-      ..quadraticBezierTo(11, 20.2, 19.8, 18.4)
-      ..lineTo(19.8, 21.6)
-      ..lineTo(4.4, 21.6)
-      ..close();
-    canvas.drawPath(band, fill(_orange));
-    canvas.restore();
-    canvas.drawPath(body, outline);
+    canvas.drawPath(body, fill);
 
-    // Kepala, jengger merah, paruh, mata X.
-    canvas.drawCircle(const Offset(17.9, 8.3), 3.5, fill(_body));
-    canvas.drawCircle(const Offset(17.9, 8.3), 3.5, outline);
-    for (final (center, radius) in <(Offset, double)>[
-      (const Offset(15.9, 5.5), 1.15),
-      (const Offset(17.8, 4.9), 1.3),
-      (const Offset(19.6, 5.6), 1.1),
-    ]) {
-      canvas.drawCircle(center, radius, fill(_red));
-      canvas.drawCircle(center, radius, outline);
-    }
+    // Kepala, jengger, paruh — satu warna mengikuti ikon lain.
+    canvas.drawCircle(const Offset(18.1, 8.8), 3.4, fill);
+    canvas.drawCircle(const Offset(16.1, 5.9), 1.15, fill);
+    canvas.drawCircle(const Offset(17.9, 5.3), 1.3, fill);
+    canvas.drawCircle(const Offset(19.6, 6), 1.1, fill);
     final beak = Path()
-      ..moveTo(21.1, 7.6)
-      ..quadraticBezierTo(22.7, 8.4, 23.5, 9.3)
-      ..quadraticBezierTo(22.3, 10.2, 21, 10.7)
-      ..quadraticBezierTo(20.8, 9.1, 21.1, 7.6)
+      ..moveTo(21, 8)
+      ..quadraticBezierTo(22.7, 8.7, 23.6, 9.6)
+      ..quadraticBezierTo(22.4, 10.5, 20.9, 11)
+      ..quadraticBezierTo(20.6, 9.5, 21, 8)
       ..close();
-    canvas.drawPath(beak, fill(_orange));
-    canvas.drawPath(beak, outline);
-    final eye = Paint()
-      ..color = _dark
-      ..strokeWidth = 0.65
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(const Offset(18.3, 7.5), const Offset(19.5, 8.7), eye);
-    canvas.drawLine(const Offset(19.5, 7.5), const Offset(18.3, 8.7), eye);
+    canvas.drawPath(beak, fill);
 
-    // Lubang celengan, garis sayap, tulisan Rp.
+    // Detail: lubang celengan, mata, garis sayap.
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        const Rect.fromLTWH(6.2, 10, 5, 1.2),
-        const Radius.circular(0.6),
+        const Rect.fromLTWH(8, 10.1, 5, 1.3),
+        const Radius.circular(0.65),
       ),
-      fill(_dark),
+      detail,
     );
+    canvas.drawCircle(const Offset(19.1, 8.5), 0.8, detail);
     final wing = Path()
-      ..moveTo(6.4, 14.4)
-      ..cubicTo(8.6, 13.2, 11.2, 13.8, 11.8, 15.8)
-      ..cubicTo(11, 17.8, 7.8, 17.9, 6.7, 16.4);
+      ..moveTo(8.4, 15.8)
+      ..cubicTo(10.6, 13.9, 13.8, 14.2, 14.8, 16.4);
     canvas.drawPath(
       wing,
       Paint()
-        ..color = _dark
+        ..color = detail.color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.55
+        ..strokeWidth = 0.9
         ..strokeCap = StrokeCap.round,
     );
-    text('Rp', const Offset(16, 16.5), 4.3);
   }
 
   @override
-  bool shouldRepaint(_ChickenBankPainter old) => false;
+  bool shouldRepaint(_ChickenBankPainter old) => old.color != color;
 }

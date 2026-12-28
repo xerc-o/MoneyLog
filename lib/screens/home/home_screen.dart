@@ -10,13 +10,20 @@ import '../../models/category_model.dart';
 import '../../models/transaction_model.dart';
 import '../../models/wishlist_model.dart';
 import '../../providers/app_providers.dart';
+import '../profile/balance_adjustment_screen.dart';
 import '../transactions/transaction_detail_screen.dart';
+import 'calculator_screen.dart';
 import '../wishlist/wishlist_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key, required this.onNavigateTab});
+  const HomeScreen({
+    super.key,
+    required this.onNavigateTab,
+    this.scrollController,
+  });
 
   final ValueChanged<int> onNavigateTab;
+  final ScrollController? scrollController;
 
   void _openWishlist(BuildContext context) {
     Navigator.of(context)
@@ -77,6 +84,7 @@ class HomeScreen extends ConsumerWidget {
           ref.invalidate(profileProvider);
         },
         child: ListView(
+          controller: scrollController,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
           children: [
             _BalanceHeroCard(
@@ -93,6 +101,36 @@ class HomeScreen extends ConsumerWidget {
                   ref.read(profileProvider.notifier).updateProfile(
                         hideDanaSimpan: !(profile?.hideDanaSimpan ?? true),
                       ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: _SubmenuCard(
+                    icon: Icons.calculate_rounded,
+                    label: 'Kalkulator',
+                    subtitle: 'Hitung & salin hasil',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CalculatorScreen(),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _SubmenuCard(
+                    icon: Icons.tune_rounded,
+                    label: 'Atur saldo',
+                    subtitle: 'Sesuaikan isi kantong',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const BalanceAdjustmentScreen(),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 20),
             _SectionHeader(
@@ -200,6 +238,65 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SubmenuCard extends StatelessWidget {
+  const _SubmenuCard({
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: MoneyLogColors.primarySoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: MoneyLogColors.primary, size: 21),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: MoneyLogColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

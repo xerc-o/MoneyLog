@@ -1,11 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:moneylog/core/backup.dart';
+import 'package:moneylog/core/calculator.dart';
+import 'package:moneylog/core/csv_import.dart';
 import 'package:moneylog/core/csv_export.dart';
 import 'package:moneylog/core/enums.dart';
 import 'package:moneylog/core/money.dart';
 import 'package:moneylog/core/transaction_logic.dart';
 import 'package:moneylog/models/category_model.dart';
+import 'package:moneylog/models/profile_model.dart';
 import 'package:moneylog/models/transaction_model.dart';
 import 'package:moneylog/models/wishlist_model.dart';
 
@@ -149,6 +152,75 @@ void main() {
 
       expect(() => parseBackupJson('{"format":"lain"}'), throwsFormatException);
       expect(() => parseBackupJson('bukan json'), throwsFormatException);
+    });
+  });
+
+  group('Kalkulator', () {
+    test('hitung dasar, persen, kurung, ribuan', () {
+      expect(evaluateExpression('10.000+20.000'), 30000);
+      expect(evaluateExpression('50.000×2'), 100000);
+      expect(evaluateExpression('(100+50)÷3'), 50);
+      expect(evaluateExpression('200×10%'), 20);
+      expect(evaluateExpression('1,5+1,5'), 3);
+      expect(formatCalculatorResult(1234567), '1.234.567');
+      expect(formatCalculatorResult(2.5), '2,5');
+      expect(() => evaluateExpression('10÷0'), throwsFormatException);
+      expect(() => evaluateExpression('abc'), throwsFormatException);
+    });
+  });
+
+  group('Impor CSV kompatibel versi lama', () {
+    test('CSV baru dengan kolom Sumber', () {
+      final rows = parseTransactionsCsv(
+        'Tanggal,Jenis,Kategori,Sumber,Nominal (Rp),Catatan\n'
+        '2026-12-20,Pengeluaran,Makan & jajan,Dompet Harian,50000,"Makan siang, es teh"\n'
+        '2026-12-21,Pemasukan,Gaji,Dana Simpan,3000000,Gajian',
+      );
+      expect(rows.length, 2);
+      expect(rows[0].amount, 50000);
+      expect(rows[0].note, 'Makan siang, es teh');
+      expect(rows[1].wallet, WalletType.savings);
+      expect(rows[1].type, TransactionType.income);
+    });
+
+    test('CSV lama tanpa Sumber, nominal berformat, tanggal dd/MM/yyyy', () {
+      final rows = parseTransactionsCsv(
+        'Tanggal;Jenis;Kategori;Nominal;Catatan\n'
+        '20/12/2026;Pengeluaran;Transport;Rp 25.000;Bensin',
+      );
+      expect(rows.single.date, '2026-12-20');
+      expect(rows.single.amount, 25000);
+      expect(rows.single.wallet, WalletType.daily);
+    });
+  });
+
+  group('Backup versi lama', () {
+    test('backup v1 tanpa kolom baru tetap bisa diparse & dilengkapi', () {
+      final parsed = parseBackupJson(
+        '{"format":"moneylog-backup","version":1,"tables":{'
+        '"profile":[{"id":1,"name":"Anak","opening_balance":3000000,'
+        '"onboarding_done":1}],'
+        '"transactions":[{"id":"t1","type":"expense","amount":50000,'
+        '"category_id":"c1","date":"2026-12-20"}],'
+        '"categories":[],"wishlists":[],"protected_funds":[],'
+        '"quick_amounts":[]}}',
+      );
+      final profile = parsed['profile']!.single;
+      expect(profile['opening_dompet_harian'], 3000000);
+      expect(profile['opening_dana_simpan'], 0);
+      expect(profile['default_wallet'], 'daily');
+      expect(parsed['transactions']!.single['wallet'], 'daily');
+    });
+
+    test('profil lama tanpa penyesuaian memakai default aman', () {
+      final profile = ProfileModel.fromMap({
+        'name': 'Anak',
+        'opening_balance': 1000000,
+        'onboarding_done': 1,
+      });
+      expect(profile.openingDompetHarian, 1000000);
+      expect(profile.defaultWallet, WalletType.daily);
+      expect(profile.defaultTxType, TransactionType.expense);
     });
   });
 }

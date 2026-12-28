@@ -11,7 +11,9 @@ import '../../models/category_model.dart';
 import '../../providers/app_providers.dart';
 
 class ReportsScreen extends ConsumerWidget {
-  const ReportsScreen({super.key});
+  const ReportsScreen({super.key, this.scrollController});
+
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,6 +59,7 @@ class ReportsScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
+        controller: scrollController,
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
         children: [
           Wrap(

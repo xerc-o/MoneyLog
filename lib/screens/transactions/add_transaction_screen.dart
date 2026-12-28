@@ -9,12 +9,16 @@ import '../../models/transaction_model.dart';
 import '../../providers/app_providers.dart';
 import '../../models/category_model.dart';
 import '../profile/category_form_sheet.dart';
+import '../profile/category_settings_screen.dart';
 import '../profile/quick_amounts_screen.dart';
 
 class AddTransactionScreen extends ConsumerStatefulWidget {
-  const AddTransactionScreen({super.key, this.existing});
+  const AddTransactionScreen({super.key, this.existing, this.initialAmount});
 
   final TransactionModel? existing;
+
+  /// Nominal awal, misal dari Kalkulator.
+  final int? initialAmount;
 
   @override
   ConsumerState<AddTransactionScreen> createState() =>
@@ -36,14 +40,19 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   void initState() {
     super.initState();
     final e = widget.existing;
-    _type = e?.type ?? TransactionType.expense;
+    final profile = ref.read(profileProvider).valueOrNull;
+    _type = e?.type ?? profile?.defaultTxType ?? TransactionType.expense;
     _amountCtrl = TextEditingController(
-      text: e != null ? Money.format(e.amount, withSymbol: false) : '',
+      text: e != null
+          ? Money.format(e.amount, withSymbol: false)
+          : (widget.initialAmount != null && widget.initialAmount! > 0
+              ? Money.format(widget.initialAmount!, withSymbol: false)
+              : ''),
     );
     _noteCtrl = TextEditingController(text: e?.note ?? '');
     _selectedDate = e != null ? Money.parseIsoDate(e.date) : DateTime.now();
     _selectedCategoryId = e?.categoryId;
-    _wallet = e?.wallet ?? WalletType.daily;
+    _wallet = e?.wallet ?? profile?.defaultWallet ?? WalletType.daily;
   }
 
   @override
@@ -238,15 +247,29 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         .toList();
     final quickAmounts = [
       ...(ref.watch(quickAmountsProvider).valueOrNull ?? []),
-    ]..sort((a, b) => a.amount.compareTo(b.amount));
+    ]..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
     final currentAmount = Money.parse(_amountCtrl.text);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? 'Ubah transaksi' : 'Catat transaksi'),
       ),
+      // Tombol Simpan selalu terlihat, tidak tenggelam oleh chip.
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton(
+            onPressed: _saving ? null : _save,
+            child: Text(
+              _saving
+                  ? 'Menyimpan...'
+                  : (_isEditing ? 'Simpan perubahan' : 'Simpan transaksi'),
+            ),
+          ),
+        ),
+      ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           SegmentedButton<TransactionType>(
             segments: const [
@@ -305,76 +328,83 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ...quickAmounts.map((preset) {
-                final selected = currentAmount == preset.amount;
-                return ChoiceChip(
-                  label: Text(Money.formatShortPreset(preset.amount)),
-                  selected: selected,
-                  selectedColor: MoneyLogColors.primary,
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final preset in quickAmounts) ...[
+                  Builder(
+                    builder: (context) {
+                      final selected = currentAmount == preset.amount;
+                      return ChoiceChip(
+                        label: Text(Money.formatShortPreset(preset.amount)),
+                        selected: selected,
+                        selectedColor: MoneyLogColors.primary,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        labelStyle: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color:
+                              selected ? Colors.white : MoneyLogColors.primary,
+                        ),
+                        onSelected: (_) {
+                          final formatted = Money.format(
+                            preset.amount,
+                            withSymbol: false,
+                          );
+                          setState(() {
+                            _amountCtrl.value = TextEditingValue(
+                              text: formatted,
+                              selection: TextSelection.collapsed(
+                                offset: formatted.length,
+                              ),
+                            );
+                          });
+                        },
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                ActionChip(
+                  avatar: const Icon(
+                    Icons.tune_rounded,
+                    size: 19,
+                    color: MoneyLogColors.primary,
+                  ),
+                  label: const Text(
+                    'Atur',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: MoneyLogColors.primary,
+                    ),
+                  ),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
+                    horizontal: 12,
                     vertical: 10,
                   ),
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  labelStyle: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: selected ? Colors.white : MoneyLogColors.primary,
-                  ),
-                  onSelected: (_) {
-                    final formatted = Money.format(
-                      preset.amount,
-                      withSymbol: false,
+                  backgroundColor: MoneyLogColors.primaryTint,
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const QuickAmountsScreen(),
+                      ),
                     );
-                    setState(() {
-                      _amountCtrl.value = TextEditingValue(
-                        text: formatted,
-                        selection: TextSelection.collapsed(
-                          offset: formatted.length,
-                        ),
-                      );
-                    });
                   },
-                );
-              }),
-              ActionChip(
-                avatar: const Icon(
-                  Icons.tune_rounded,
-                  size: 19,
-                  color: MoneyLogColors.primary,
                 ),
-                label: const Text(
-                  'Atur',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: MoneyLogColors.primary,
-                  ),
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                backgroundColor: MoneyLogColors.primaryTint,
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const QuickAmountsScreen(),
-                    ),
-                  );
-                },
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 18),
           const Text(
@@ -382,52 +412,87 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ...categories.map((cat) {
-                final selected = _selectedCategoryId == cat.id;
-                final isLainnya = cat.name.trim().toLowerCase() == 'lainnya';
-                return ChoiceChip(
-                  selected: selected,
-                  avatar: MoneyLogIcons.widget(
-                    cat.iconKey,
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final cat in categories) ...[
+                  Builder(
+                    builder: (context) {
+                      final selected = _selectedCategoryId == cat.id;
+                      final isLainnya =
+                          cat.name.trim().toLowerCase() == 'lainnya';
+                      return ChoiceChip(
+                        selected: selected,
+                        avatar: MoneyLogIcons.widget(
+                          cat.iconKey,
+                          size: 18,
+                          color:
+                              selected ? Colors.white : MoneyLogColors.primary,
+                        ),
+                        selectedColor: MoneyLogColors.primary,
+                        labelStyle: TextStyle(
+                          color: selected
+                              ? Colors.white
+                              : MoneyLogColors.textPrimary,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                        label: Text(cat.name),
+                        onSelected: (_) {
+                          if (isLainnya && !selected) {
+                            _onLainnyaTapped(cat);
+                          } else {
+                            setState(() => _selectedCategoryId = cat.id);
+                          }
+                        },
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                ActionChip(
+                  avatar: const Icon(
+                    Icons.add_rounded,
                     size: 18,
-                    color: selected ? Colors.white : MoneyLogColors.primary,
-                  ),
-                  selectedColor: MoneyLogColors.primary,
-                  labelStyle: TextStyle(
-                    color: selected ? Colors.white : MoneyLogColors.textPrimary,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  ),
-                  label: Text(cat.name),
-                  onSelected: (_) {
-                    if (isLainnya && !selected) {
-                      _onLainnyaTapped(cat);
-                    } else {
-                      setState(() => _selectedCategoryId = cat.id);
-                    }
-                  },
-                );
-              }),
-              ActionChip(
-                avatar: const Icon(
-                  Icons.add_rounded,
-                  size: 18,
-                  color: MoneyLogColors.primary,
-                ),
-                label: const Text(
-                  'Kategori baru',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
                     color: MoneyLogColors.primary,
                   ),
+                  label: const Text(
+                    'Kategori baru',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: MoneyLogColors.primary,
+                    ),
+                  ),
+                  backgroundColor: MoneyLogColors.primaryTint,
+                  onPressed: _addCategory,
                 ),
-                backgroundColor: MoneyLogColors.primaryTint,
-                onPressed: _addCategory,
-              ),
-            ],
+                const SizedBox(width: 8),
+                ActionChip(
+                  avatar: const Icon(
+                    Icons.tune_rounded,
+                    size: 18,
+                    color: MoneyLogColors.primary,
+                  ),
+                  label: const Text(
+                    'Atur kategori',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: MoneyLogColors.primary,
+                    ),
+                  ),
+                  backgroundColor: MoneyLogColors.primaryTint,
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            CategorySettingsScreen(initialType: _type),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 18),
           InkWell(
@@ -449,15 +514,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             decoration: const InputDecoration(
               labelText: 'Catatan (opsional)',
               hintText: 'Contoh: Makan siang, gaji bulanan, dll.',
-            ),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(
-              _saving
-                  ? 'Menyimpan...'
-                  : (_isEditing ? 'Simpan perubahan' : 'Simpan transaksi'),
             ),
           ),
         ],

@@ -21,7 +21,7 @@ class DatabaseHelper {
     final fullPath = p.join(dbPath, 'moneylog.db');
     _db = await openDatabase(
       fullPath,
-      version: 3,
+      version: 4,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -39,6 +39,9 @@ class DatabaseHelper {
         if (oldVersion < 3) {
           await _migrateToTwoWallets(db);
         }
+        if (oldVersion < 4) {
+          await _migrateToCustomization(db);
+        }
       },
     );
     return _db!;
@@ -54,6 +57,8 @@ class DatabaseHelper {
         opening_dompet_harian INTEGER NOT NULL DEFAULT 0,
         hide_dana_simpan INTEGER NOT NULL DEFAULT 1,
         hide_dompet_harian INTEGER NOT NULL DEFAULT 1,
+        default_wallet TEXT NOT NULL DEFAULT 'daily',
+        default_tx_type TEXT NOT NULL DEFAULT 'expense',
         avatar_color TEXT NOT NULL DEFAULT '#280155',
         onboarding_done INTEGER NOT NULL DEFAULT 0,
         updated_at TEXT NOT NULL
@@ -235,8 +240,7 @@ class DatabaseHelper {
   /// Jika kategori sudah pernah dipakai di transaksi, arsipkan saja agar histori tetap aman.
   Future<bool> deleteOrArchiveCategory(String id) async {
     final db = await database;
-    final used =
-        Sqflite.firstIntValue(
+    final used = Sqflite.firstIntValue(
           await db.rawQuery(
             'SELECT COUNT(*) FROM transactions WHERE category_id = ?',
             [id],
@@ -387,24 +391,25 @@ class DatabaseHelper {
     final profileRows = await db.query('profile', where: 'id = 1', limit: 1);
     if (profileRows.isNotEmpty) {
       final opening = (profileRows.first['opening_balance'] as int?) ?? 0;
-      final protectedSum =
-          Sqflite.firstIntValue(
+      final protectedSum = Sqflite.firstIntValue(
             await db.rawQuery(
               'SELECT COALESCE(SUM(min_amount), 0) FROM protected_funds WHERE is_active = 1',
             ),
           ) ??
           0;
-      final wishlistSum =
-          Sqflite.firstIntValue(
+      final wishlistSum = Sqflite.firstIntValue(
             await db.rawQuery(
               'SELECT COALESCE(SUM(saved_amount), 0) FROM wishlists',
             ),
           ) ??
           0;
-      await db.update('profile', {
-        'opening_dana_simpan': protectedSum + wishlistSum,
-        'opening_dompet_harian': opening - protectedSum - wishlistSum,
-      }, where: 'id = 1');
+      await db.update(
+          'profile',
+          {
+            'opening_dana_simpan': protectedSum + wishlistSum,
+            'opening_dompet_harian': opening - protectedSum - wishlistSum,
+          },
+          where: 'id = 1');
     }
 
     // Kategori bawaan baru (Refreshing, Tak terduga) untuk pengguna lama.
@@ -421,6 +426,36 @@ class DatabaseHelper {
       "UPDATE categories SET sort_order = 99 WHERE id IN ('sys-lainnya-keluar', 'sys-lainnya-masuk')",
     );
     await batch.commit(noResult: true);
+  }
+
+  /// v3 -> v4: penyesuaian kantong & jenis transaksi default.
+  /// Data lama tetap utuh, kolom baru terisi default aman.
+  Future<void> _migrateToCustomization(Database db) async {
+    await _addColumnIfMissing(
+      db,
+      'profile',
+      'default_wallet',
+      "TEXT NOT NULL DEFAULT 'daily'",
+    );
+    await _addColumnIfMissing(
+      db,
+      'profile',
+      'default_tx_type',
+      "TEXT NOT NULL DEFAULT 'expense'",
+    );
+  }
+
+  Future<void> _addColumnIfMissing(
+    Database db,
+    String table,
+    String column,
+    String definition,
+  ) async {
+    final cols = await db.rawQuery('PRAGMA table_info($table)');
+    final exists = cols.any((c) => c['name'] == column);
+    if (!exists) {
+      await db.execute('ALTER TABLE $table ADD COLUMN $column $definition');
+    }
   }
 
   // --- Backup / restore antar perangkat ---
@@ -453,10 +488,19 @@ class DatabaseHelper {
         await txn.delete(table);
       }
       for (final table in backupTables) {
+        // Hanya kolom yang dikenal skema saat ini yang dimasukkan:
+        // backup lama (kolom lebih sedikit) terisi default, backup
+        // dari versi lebih baru tidak membuat impor gagal.
+        final cols = await txn.rawQuery('PRAGMA table_info($table)');
+        final known = cols.map((c) => c['name'] as String).toSet();
         for (final row in tables[table] ?? const <Map<String, Object?>>[]) {
+          final filtered = Map<String, Object?>.fromEntries(
+            row.entries.where((e) => known.contains(e.key)),
+          );
+          if (filtered.isEmpty) continue;
           await txn.insert(
             table,
-            row,
+            filtered,
             conflictAlgorithm: ConflictAlgorithm.replace,
           );
         }

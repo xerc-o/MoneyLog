@@ -13,7 +13,8 @@ class QuickAmountsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final items = ref.watch(quickAmountsProvider).valueOrNull ?? [];
-    final sorted = [...items]..sort((a, b) => a.amount.compareTo(b.amount));
+    final sorted = [...items]
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
     return Scaffold(
       appBar: AppBar(
@@ -112,12 +113,26 @@ class QuickAmountsScreen extends ConsumerWidget {
             )
           else
             Card(
-              child: Column(
-                children: [
-                  for (var i = 0; i < sorted.length; i++) ...[
-                    Builder(builder: (context) {
-                      final item = sorted[i];
-                      return ListTile(
+              child: ReorderableListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                itemCount: sorted.length,
+                onReorder: (oldIndex, newIndex) {
+                  final reordered = [...sorted];
+                  if (newIndex > oldIndex) newIndex--;
+                  final moved = reordered.removeAt(oldIndex);
+                  reordered.insert(newIndex, moved);
+                  ref
+                      .read(quickAmountsProvider.notifier)
+                      .reorderAmounts(reordered);
+                },
+                itemBuilder: (context, i) {
+                  final item = sorted[i];
+                  return Column(
+                    key: ValueKey(item.id),
+                    children: [
+                      ListTile(
                         leading: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
@@ -165,13 +180,23 @@ class QuickAmountsScreen extends ConsumerWidget {
                                     .deleteAmount(item.id);
                               },
                             ),
+                            ReorderableDragStartListener(
+                              index: i,
+                              child: const Padding(
+                                padding: EdgeInsets.all(6),
+                                child: Icon(
+                                  Icons.drag_handle_rounded,
+                                  color: MoneyLogColors.textMuted,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
-                      );
-                    }),
-                    if (i != sorted.length - 1) const Divider(),
-                  ],
-                ],
+                      ),
+                      if (i != sorted.length - 1) const Divider(height: 1),
+                    ],
+                  );
+                },
               ),
             ),
         ],

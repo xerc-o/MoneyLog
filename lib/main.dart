@@ -22,6 +22,7 @@ class MoneyLogApp extends ConsumerWidget {
 
     return MaterialApp(
       title: 'MoneyLog',
+      scrollBehavior: const _NoScrollbarBehavior(),
       debugShowCheckedModeBanner: false,
       theme: buildMoneyLogTheme(),
       home: profileAsync.when(
@@ -37,11 +38,25 @@ class MoneyLogApp extends ConsumerWidget {
             ),
           ),
         ),
-        data: (profile) =>
-            profile.onboardingDone ? const MainShell() : const OnboardingScreen(),
+        data: (profile) => profile.onboardingDone
+            ? const MainShell()
+            : const OnboardingScreen(),
       ),
     );
   }
+}
+
+/// Sembunyikan scrollbar di seluruh aplikasi agar tampilan bersih.
+class _NoScrollbarBehavior extends MaterialScrollBehavior {
+  const _NoScrollbarBehavior();
+
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) =>
+      child;
 }
 
 class _SplashScreen extends StatelessWidget {

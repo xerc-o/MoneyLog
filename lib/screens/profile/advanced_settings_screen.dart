@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/backup.dart';
+import '../../core/enums.dart';
 import '../../core/theme.dart';
 import '../../providers/app_providers.dart';
+import 'balance_adjustment_screen.dart';
+import 'data_transfer.dart';
 
 /// Pengaturan lanjutan: backup/restore antar perangkat dan reset data.
 /// Sengaja dipisah dari menu utama agar tidak terketuk tanpa sengaja.
@@ -12,53 +14,123 @@ class AdvancedSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(profileProvider).valueOrNull;
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan lanjutan')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
+          const _SectionTitle('Penyesuaian'),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const _IconBox(icon: Icons.tune_rounded),
+                  title: const Text('Penyesuaian saldo'),
+                  subtitle: const Text(
+                    'Ubah isi Dompet Harian & Dana Simpan, pindah antar kantong',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const BalanceAdjustmentScreen(),
+                    ),
+                  ),
+                ),
+                const Divider(indent: 68),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Kantong default transaksi baru',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SegmentedButton<WalletType>(
+                        segments: const [
+                          ButtonSegment(
+                            value: WalletType.daily,
+                            label: Text('Dompet Harian'),
+                          ),
+                          ButtonSegment(
+                            value: WalletType.savings,
+                            label: Text('Dana Simpan'),
+                          ),
+                        ],
+                        selected: {
+                          profile?.defaultWallet ?? WalletType.daily,
+                        },
+                        onSelectionChanged: (sel) => ref
+                            .read(profileProvider.notifier)
+                            .updateProfile(defaultWallet: sel.first),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Jenis transaksi default',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SegmentedButton<TransactionType>(
+                        segments: const [
+                          ButtonSegment(
+                            value: TransactionType.expense,
+                            label: Text('Pengeluaran'),
+                          ),
+                          ButtonSegment(
+                            value: TransactionType.income,
+                            label: Text('Pemasukan'),
+                          ),
+                        ],
+                        selected: {
+                          profile?.defaultTxType ?? TransactionType.expense,
+                        },
+                        onSelectionChanged: (sel) => ref
+                            .read(profileProvider.notifier)
+                            .updateProfile(defaultTxType: sel.first),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          const _SectionTitle('Ekspor & impor'),
+          const SizedBox(height: 8),
           Card(
             child: Column(
               children: [
                 ListTile(
                   leading: const _IconBox(icon: Icons.backup_rounded),
-                  title: const Text('Backup data (file JSON)'),
+                  title: const Text('Ekspor data'),
                   subtitle: const Text(
-                    'Simpan / kirim file backup untuk dipakai di perangkat lain',
+                    'Transaksi saja (CSV) atau semua data (JSON)',
                     style: TextStyle(fontSize: 12.5),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () async {
-                    try {
-                      final fileName = await exportAndShareBackup(
-                        ref.read(databaseProvider),
-                      );
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'File backup siap dibagikan: $fileName',
-                          ),
-                        ),
-                      );
-                    } catch (e) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Gagal membuat backup: $e')),
-                      );
-                    }
-                  },
+                  onTap: () => showExportSheet(context, ref),
                 ),
                 const Divider(indent: 68),
                 ListTile(
                   leading: const _IconBox(icon: Icons.restore_rounded),
-                  title: const Text('Pulihkan dari file backup'),
+                  title: const Text('Impor data'),
                   subtitle: const Text(
-                    'Impor data MoneyLog dari perangkat lain (mengganti data saat ini)',
+                    'CSV transaksi atau backup JSON, termasuk dari versi lama',
                     style: TextStyle(fontSize: 12.5),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _restore(context, ref),
+                  onTap: () => showImportFlow(context, ref),
                 ),
               ],
             ),
@@ -96,58 +168,6 @@ class AdvancedSettingsScreen extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  Future<void> _restore(BuildContext context, WidgetRef ref) async {
-    final Map<String, List<Map<String, Object?>>>? tables;
-    try {
-      tables = await pickBackupFile();
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal membaca file backup: $e')));
-      return;
-    }
-    if (tables == null || !context.mounted) return;
-
-    final txCount = tables['transactions']?.length ?? 0;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Pulihkan backup ini?'),
-        content: Text(
-          'Data saat ini di perangkat ini akan diganti dengan isi backup '
-          '($txCount transaksi). Tindakan ini tidak bisa dibatalkan — '
-          'buat backup dulu bila ragu.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(110, 42)),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Pulihkan'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await ref.read(databaseProvider).importAllTables(tables);
-      invalidateAllAppData(ref);
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Data berhasil dipulihkan.')),
-      );
-      Navigator.of(context).popUntil((route) => route.isFirst);
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Gagal memulihkan data: $e')));
-    }
   }
 
   Future<void> _confirmReset(BuildContext context, WidgetRef ref) async {
@@ -209,6 +229,26 @@ class AdvancedSettingsScreen extends ConsumerWidget {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
     }
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: MoneyLogColors.textSecondary,
+        ),
+      ),
+    );
   }
 }
 

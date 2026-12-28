@@ -18,6 +18,31 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  final _controllers = List.generate(4, (_) => ScrollController());
+
+  @override
+  void dispose() {
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onTabTap(int tab) {
+    if (tab == _index) {
+      // Ketuk menu yang sudah terbuka: gulir kembali ke atas.
+      final controller = _controllers[tab];
+      if (controller.hasClients) {
+        controller.animateTo(
+          0,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOut,
+        );
+      }
+    } else {
+      setState(() => _index = tab);
+    }
+  }
 
   void _openAddTransaction() {
     Navigator.of(context)
@@ -27,10 +52,13 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomeScreen(onNavigateTab: (tab) => setState(() => _index = tab)),
-      const TransactionsScreen(),
-      const ReportsScreen(),
-      const ProfileScreen(),
+      HomeScreen(
+        onNavigateTab: _onTabTap,
+        scrollController: _controllers[0],
+      ),
+      TransactionsScreen(scrollController: _controllers[1]),
+      ReportsScreen(scrollController: _controllers[2]),
+      ProfileScreen(scrollController: _controllers[3]),
     ];
 
     return Scaffold(
@@ -59,14 +87,14 @@ class _MainShellState extends State<MainShell> {
               selectedIcon: Icons.home_rounded,
               label: 'Beranda',
               selected: _index == 0,
-              onTap: () => setState(() => _index = 0),
+              onTap: () => _onTabTap(0),
             ),
             _NavItem(
               icon: Icons.receipt_long_outlined,
               selectedIcon: Icons.receipt_long_rounded,
               label: 'Riwayat',
               selected: _index == 1,
-              onTap: () => setState(() => _index = 1),
+              onTap: () => _onTabTap(1),
             ),
             // Ruang untuk tombol Tambah di tengah.
             const Expanded(
@@ -91,14 +119,14 @@ class _MainShellState extends State<MainShell> {
               selectedIcon: Icons.bar_chart_rounded,
               label: 'Laporan',
               selected: _index == 2,
-              onTap: () => setState(() => _index = 2),
+              onTap: () => _onTabTap(2),
             ),
             _NavItem(
               icon: Icons.person_outline_rounded,
               selectedIcon: Icons.person_rounded,
               label: 'Profil',
               selected: _index == 3,
-              onTap: () => setState(() => _index = 3),
+              onTap: () => _onTabTap(3),
             ),
           ],
         ),
@@ -134,9 +162,8 @@ class _NavItem extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
               decoration: BoxDecoration(
-                color: selected
-                    ? MoneyLogColors.primarySoft
-                    : Colors.transparent,
+                color:
+                    selected ? MoneyLogColors.primarySoft : Colors.transparent,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(

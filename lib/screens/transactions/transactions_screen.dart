@@ -11,7 +11,9 @@ import '../../providers/app_providers.dart';
 import 'transaction_detail_screen.dart';
 
 class TransactionsScreen extends ConsumerStatefulWidget {
-  const TransactionsScreen({super.key});
+  const TransactionsScreen({super.key, this.scrollController});
+
+  final ScrollController? scrollController;
 
   @override
   ConsumerState<TransactionsScreen> createState() => _TransactionsScreenState();
@@ -145,6 +147,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                     ),
                   )
                 : ListView.builder(
+                    controller: widget.scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
                     itemCount: grouped.length,
                     itemBuilder: (context, idx) {
