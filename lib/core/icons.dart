@@ -124,84 +124,79 @@ class _ChickenBankPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final k = size.width / 24;
-    canvas.scale(k);
+    canvas.scale(size.width / 24);
     final fill = Paint()..color = color;
-    // Detail kontras: putih di atas ungu, ungu di atas putih.
     final detail = Paint()
       ..color = color.computeLuminance() > 0.6
           ? const Color(0xFF280155)
           : Colors.white;
 
-    Path poly(List<Offset> pts) {
-      final path = Path()..moveTo(pts.first.dx, pts.first.dy);
-      for (final pt in pts.skip(1)) {
-        path.lineTo(pt.dx, pt.dy);
-      }
-      return path..close();
+    // Ekor dua helai.
+    for (final (a, b, c, d) in <(Offset, Offset, Offset, Offset)>[
+      (
+        const Offset(6.6, 12.8),
+        const Offset(3.4, 10.6),
+        const Offset(2, 6.4),
+        const Offset(7.2, 11.6),
+      ),
+      (
+        const Offset(6.2, 14.6),
+        const Offset(3.2, 13.6),
+        const Offset(1.6, 10.8),
+        const Offset(7, 13.2),
+      ),
+    ]) {
+      final feather = Path()
+        ..moveTo(a.dx, a.dy)
+        ..quadraticBezierTo(b.dx, b.dy, c.dx, c.dy)
+        ..quadraticBezierTo(4.6, 8.6 + (a.dy - 12.8), d.dx, d.dy)
+        ..close();
+      canvas.drawPath(feather, fill);
     }
 
-    // Ekor di kiri.
-    canvas.drawPath(
-      poly(const [Offset(5.5, 13), Offset(1.2, 7.6), Offset(7, 10.6)]),
-      fill,
-    );
-    canvas.drawPath(
-      poly(const [Offset(5.2, 15.4), Offset(0.9, 11.8), Offset(6.4, 12.6)]),
-      fill,
-    );
     // Badan.
-    canvas.drawOval(
-      Rect.fromCenter(
-          center: const Offset(11.5, 15.2), width: 15, height: 10.4),
-      fill,
-    );
-    // Kepala + jengger + paruh.
-    canvas.drawCircle(const Offset(18.4, 10.2), 3.7, fill);
-    canvas.drawCircle(const Offset(16.6, 6.9), 1.35, fill);
-    canvas.drawCircle(const Offset(18.5, 6.3), 1.45, fill);
-    canvas.drawCircle(const Offset(20.2, 7), 1.3, fill);
-    canvas.drawPath(
-      poly(const [Offset(21.6, 9.6), Offset(24, 11), Offset(21.5, 12.4)]),
-      fill,
-    );
-    // Kaki.
-    final leg = Paint()
-      ..color = color
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(const Offset(9.5, 19.8), const Offset(9.5, 22.6), leg);
-    canvas.drawLine(const Offset(13.5, 19.8), const Offset(13.5, 22.6), leg);
-    canvas.drawLine(const Offset(8.2, 22.8), const Offset(10.8, 22.8), leg);
-    canvas.drawLine(const Offset(12.2, 22.8), const Offset(14.8, 22.8), leg);
-    // Koin di atas punggung + lubang celengan.
-    canvas.drawCircle(const Offset(11, 4.6), 3.1, fill);
-    canvas.drawCircle(
-      const Offset(11, 4.6),
-      1.9,
-      Paint()
-        ..color = detail.color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1,
-    );
+    final body = Path()
+      ..moveTo(6.2, 11.4)
+      ..cubicTo(4.8, 15.8, 7.2, 20.4, 11.4, 20.7)
+      ..cubicTo(16.2, 21, 20.5, 18.6, 20.3, 14.4)
+      ..cubicTo(20.1, 11.2, 17.4, 9.6, 14, 9.9)
+      ..cubicTo(10.4, 10.2, 7.4, 10.4, 6.2, 11.4)
+      ..close();
+    canvas.drawPath(body, fill);
+
+    // Kepala, jengger, paruh — satu warna.
+    canvas.drawCircle(const Offset(18.1, 8.8), 3.4, fill);
+    canvas.drawCircle(const Offset(16.1, 5.9), 1.15, fill);
+    canvas.drawCircle(const Offset(17.9, 5.3), 1.3, fill);
+    canvas.drawCircle(const Offset(19.6, 6), 1.1, fill);
+    final beak = Path()
+      ..moveTo(21, 8)
+      ..quadraticBezierTo(22.7, 8.7, 23.6, 9.6)
+      ..quadraticBezierTo(22.4, 10.5, 20.9, 11)
+      ..quadraticBezierTo(20.6, 9.5, 21, 8)
+      ..close();
+    canvas.drawPath(beak, fill);
+
+    // Detail: lubang celengan, mata, garis sayap.
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(
-            center: const Offset(11, 10.6), width: 5.4, height: 1.5),
-        const Radius.circular(0.75),
+        const Rect.fromLTWH(8, 10.1, 5, 1.3),
+        const Radius.circular(0.65),
       ),
       detail,
     );
-    // Sayap + mata.
-    canvas.drawOval(
-      Rect.fromCenter(
-          center: const Offset(10.8, 15.6), width: 7.4, height: 4.6),
+    canvas.drawCircle(const Offset(19.1, 8.5), 0.8, detail);
+    final wing = Path()
+      ..moveTo(8.4, 15.8)
+      ..cubicTo(10.6, 13.9, 13.8, 14.2, 14.8, 16.4);
+    canvas.drawPath(
+      wing,
       Paint()
         ..color = detail.color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
+        ..strokeWidth = 0.9
+        ..strokeCap = StrokeCap.round,
     );
-    canvas.drawCircle(const Offset(19.4, 9.7), 0.75, detail);
   }
 
   @override
